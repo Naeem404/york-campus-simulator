@@ -1,0 +1,10 @@
+campus-simulator/
+*.png
+*.jpg
+*.osm
+*.py
+*.md
+check.js
+ref.html
+dist/
+node_modules/

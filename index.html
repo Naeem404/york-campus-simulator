@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#91c9ec"><title>York University | Campus Simulator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <section id="title">
+    <canvas id="poster"></canvas>
+    <div id="breeze"></div>
+    <header>
+      <svg class="maple" viewBox="0 0 100 100"><path d="M48 97l1-22-26 4 3-9L2 49l8-4-4-17 17 4 4-8 13 16-6-31 10 5L50 0l8 15 10-5-7 30 13-16 4 8 16-4-4 17 8 4-24 21 3 9-26-4 2 22Z"/></svg>
+      <h1>York University</h1>
+      <div class="subtitle">Campus Simulator</div>
+    </header>
+    <div class="menu">
+      <button class="primary" id="play" disabled>Loading campus...</button>
+      <button id="custom"><i data-icon="user"></i>Customize character</button>
+      <span id="error" role="alert"></span>
+    </div>
+  </section>
+  <div id="hud" hidden>
+    <button id="mapOpen" aria-label="Campus map"><canvas id="radar" width="280" height="280"></canvas></button>
+    <button id="progress"></button>
+    <button id="directory"><i data-icon="building"></i>Buildings</button>
+    <button id="levels" hidden></button>
+    <button id="exit" hidden>Exit building</button>
+    <button id="view" aria-label="Toggle first person"><i data-icon="eye"></i><kbd>V</kbd></button>
+    <button id="entry" class="primary" hidden></button>
+    <div id="journey" hidden></div>
+    <div id="stick"><div></div></div>
+    <div id="actions">
+      <button id="ride" aria-label="Bike"><i data-icon="bike"></i><kbd>B</kbd></button>
+      <button id="fork" aria-label="Hold a fork"><i data-icon="fork"></i><kbd>F</kbd></button>
+      <button id="jump" aria-label="Jump"><i data-icon="jump"></i><kbd>Space</kbd></button>
+    </div>
+    <div id="hint">WASD to move &nbsp; • &nbsp; Drag to look &nbsp; • &nbsp; Shift to run &nbsp; • &nbsp; M for map</div>
+    <button id="interact" class="primary" hidden></button>
+  </div>
+  <div id="top">
+    <div class="location"><i data-icon="pin"></i><span id="place">Keele Campus</span><span id="city">Toronto, ON</span></div>
+    <button id="sound" aria-label="Enable sound"></button>
+    <button id="settings" aria-label="Settings"><i data-icon="gear"></i></button>
+  </div>
+  <div id="toast" role="status"></div>
+  <footer><span>Unofficial campus experience</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a></footer>
+  <dialog><button id="close" aria-label="Close">&times;</button><div id="panel"></div></dialog>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
