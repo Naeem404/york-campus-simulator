@@ -29,3 +29,7 @@ Run `node check-campus.mjs` for the additional Playwright audit of outdoor arriv
 Vari Hall: [Andrei Sedoff, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vari_Hall.jpg) (visual reference only). Building descriptions: [York](https://www.yorku.ca/yfile/2010/06/03/archives-of-ontarios-new-exhibit-features-concept-drawings-of-vari-hall/), [ZAS](https://www.zasa.com/bergeron-centre-for-engineering-excellence), [CannonDesign](https://www.cannondesign.com/work/york-university-second-student-center), [Foster + Partners](https://www.fosterandpartners.com/projects/york-university-station-toronto-subway).
 
 Campus life: [The Break Room](https://mybreakroom.ca/), [York scavenger hunt](https://www.yorku.ca/scld/wp-content/uploads/sites/36/2021/09/York-University-Photo-Scavenger-Hunt-7.pdf), [Bethune 2007](https://www.yorku.ca/yfile/2007/08/24/frosh-welcome-week-festivities-begin-sunday/), [Stong 2016](https://www.yorku.ca/yfile/2016/09/05/first-years-get-crash-course-on-university-life-during-frosh-week/), [Winters 2023](https://www.yorku.ca/orientation/wp-content/uploads/sites/103/2023/08/Winters-1_small.pdf). These are historical references, not a current event calendar.
+
+## License
+
+Source code is under the [MIT License](LICENSE). The derived map data stays under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) as above; bundled fonts are SIL OFL and Three.js is MIT.

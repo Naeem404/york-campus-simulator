@@ -45,12 +45,50 @@ try{
       await page.waitForTimeout(350)
       await page.click('#entry',{timeout:5000})
       await page.evaluate(async key=>{
-        const tap=selector=>document.querySelector(selector).click()
-        if(key==='bench')for(let i=0;i<20;i++)tap('#gbar')
-        if(key==='robot')for(let i=0;i<3;i++){tap('#gpuck');tap('#gdrop')}
-        if(key==='book')tap('.gbook.glow')
-        if(key==='film')for(const k of ['1','9','9','2','GO'])Array.from(document.querySelectorAll('#gpad button')).find(b=>b.textContent===k).click()
-        if(key==='chant')for(let i=0;i<4;i++){tap('#gdrum');await new Promise(r=>setTimeout(r,420))}
+        const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+        if(key==='bench'){
+          for(let i=0;i<400;i++){
+            const z=document.querySelector('#gzone')?.getBoundingClientRect(),m=document.querySelector('#gmarker')?.getBoundingClientRect(),b=document.querySelector('#gbar')
+            if(!z||!b||b.disabled)break
+            const c=m.left+m.width/2
+            if(c>z.left&&c<z.right){b.click();await sleep(260)}else await sleep(12)
+          }
+        }
+        if(key==='robot'){
+          for(let i=0;i<1500;i++){
+            const g=document.querySelector('.game')
+            if(!g||!g.dataset.arm)break
+            if(+g.dataset.parts>3)break
+            if(Math.abs(g.dataset.arm-g.dataset.puck)<6){document.querySelector('#ggrab').click();await sleep(1400)}
+            else await sleep(12)
+          }
+        }
+        if(key==='book'){
+          const call=document.querySelector('#gcall').textContent
+          Array.from(document.querySelectorAll('.gbook')).find(b=>b.textContent===call)?.click()
+        }
+        if(key==='film'){
+          for(const k of '1992')Array.from(document.querySelectorAll('#gpad button')).find(b=>b.textContent===k).click()
+          Array.from(document.querySelectorAll('#gpad button')).find(b=>b.textContent==='GO').click()
+          for(let q=0;q<3;q++){
+            await sleep(150)
+            const text=document.querySelector('#gq')?.textContent
+            if(!text)break
+            const ans=/year did York/.test(text)?'1959':/TTC/.test(text)?'Line 1':/Lassonde/.test(text)?'pond':/rotunda/.test(text)?'Three':/Pond/.test(text)?'geese':''
+            Array.from(document.querySelectorAll('.gopt')).find(b=>b.textContent.toLowerCase().includes(ans.toLowerCase()))?.click()
+            await sleep(450)
+          }
+        }
+        if(key==='chant'){
+          for(let i=0;i<200;i++){
+            const g=document.querySelector('.game')
+            if(!g)break
+            if(g.dataset.done)break
+            if(g.dataset.play==='0'&&g.dataset.seq){
+              for(const p of g.dataset.seq){document.querySelector(`#gpads [data-p="${p}"]`)?.click();await sleep(480)}
+            }else await sleep(150)
+          }
+        }
       },key)
       await page.click('#close')
     }

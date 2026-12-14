@@ -12,5 +12,6 @@
     "preview": "vite preview",
     "test": "npm run build && node check.js"
   },
-  "type": "module"
+  "type": "module",
+  "license": "MIT"
 }
