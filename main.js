@@ -45,7 +45,7 @@ if(!colors.Body.includes(style.Body))style.Body=style.Body==='Petite'?'Slim':'Av
 style.Gender??='Neutral'
 const visited=new Set(JSON.parse(localStorage.getItem('york-trail')||'[]'))
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.07,800)
-let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false
+let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false,walkAmt=0,faceYaw=0,camLen=4.4
 const unlocks=new Set(JSON.parse(localStorage.getItem('york-unlocks')||'[]'))
 let yaw=0,pitch=.14,phase=0,jump=0,velocity=0,t=0,nearest=-1,dist=0,boost=0,lastStep=0
 let toastTimer,arcadeTimer,resizeTimer
@@ -257,7 +257,7 @@ function clearInterior(){
 }
 function spawn(x,y,z,angle){
   pause();dialog.close()
-  p.set(x,y,z);yaw=angle;player.rotation.y=-angle
+  p.set(x,y,z);yaw=angle;player.rotation.y=faceYaw=-angle
   pitch=.07;velocity=jump=0
   focus=null;$('entry').hidden=true
   locate();radar()
@@ -479,9 +479,11 @@ stick.onpointermove=e=>{
 stick.onlostpointercapture=pause
 function move(dt){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b))
-  const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joy.x,z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+joy.y
+  let x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joy.x,z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+joy.y
+  const mag=Math.hypot(x,z)
+  if(mag<.18){x=z=0}
   const speed=driving?32/3.6:(riding?7:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
-  const step=dt*speed/Math.max(1,Math.hypot(x,z))
+  const step=dt*speed*Math.min(1,mag)/Math.max(1,mag)
   const dx=step*(x*Math.cos(yaw)-z*Math.sin(yaw)),dz=step*(x*Math.sin(yaw)+z*Math.cos(yaw))
   const oldX=p.x,oldZ=p.z
   if(ride)advanceRide(dt)
@@ -491,13 +493,19 @@ function move(dt){
     if(!collision(p.x,p.z+dz,pad))p.z+=dz
   }
   const d=Math.hypot(p.x-oldX,p.z-oldZ)
-  if(d>.0001){player.rotation.y=Math.atan2(-dx,-dz);phase+=d*(riding||driving?1.5:4)}
+  if(d>.0001){
+    const target=Math.atan2(-dx,-dz)
+    faceYaw+=Math.atan2(Math.sin(target-faceYaw),Math.cos(target-faceYaw))*Math.min(1,dt*12)
+    player.rotation.y=faceYaw
+    phase+=d*(riding||driving?1.5:4)
+  }
   velocity-=dt*16;jump=Math.max(0,jump+dt*velocity)
   if(!jump)velocity=0
   if(!room)p.y=roof?ross.roofHeight:elevation(p.x,p.z)
   else if(!ride)p.y=0
   player.position.copy(p);player.position.y+=jump
-  player.pose(phase,d>.0001,riding,holding,jump,driving)
+  walkAmt+=((mag>.18?1:0)-walkAmt)*Math.min(1,dt*9)
+  player.pose(phase,walkAmt,riding,holding,jump,driving)
   const stepMark=Math.floor(phase/Math.PI)
   if(stepMark!==lastStep){
     lastStep=stepMark
@@ -506,13 +514,16 @@ function move(dt){
   const pov=firstPerson||ride?.kind==='step'
   const target=new T.Vector3(p.x,p.y+(pov?1.62:1.35)+jump*.7,p.z)
   const back=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
-  let length=.35
-  if(!pov)while(length<(riding?6:room?3.5:4.4)&&!collision(p.x+back.x*length,p.z+back.z*length,.18,true))length+=.22
-  player.visible=length>1
+  let len=.35
+  if(!pov)while(len<(riding?6:room?3.5:4.4)&&!collision(p.x+back.x*len,p.z+back.z*len,.18,true))len+=.22
+  if(pov)camLen=.35
+  else camLen+=(len-camLen)*Math.min(1,dt*(len<camLen?16:5))
+  const reach=Math.min(camLen,len)
+  player.visible=reach>1.05
   if(!player.visible){
     camera.position.copy(target);camera.lookAt(target.sub(back))
   }else{
-    camera.position.copy(target).addScaledVector(back,length-.21)
+    camera.position.copy(target).addScaledVector(back,reach-.21)
     camera.position.y=T.MathUtils.clamp(camera.position.y,p.y+.36,room?4.45:Infinity);camera.lookAt(target)
   }
 }

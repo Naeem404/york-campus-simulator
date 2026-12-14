@@ -74,15 +74,15 @@ export function student(style){
   pod.traverse(m=>{if(m.isMesh)m.castShadow=true})
   const shadow=part(root,new T.CircleGeometry(.41,20),'#312031',0,.045,0)
   shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.33;shadow.castShadow=false
-  root.pose=(phase,walking,riding,holding,jump,driving)=>{
+  root.pose=(phase,walk,riding,holding,jump,driving)=>{
     shadow.position.y=.045-jump
     shadow.scale.setScalar(driving?2.4:1)
     bike.visible=riding&&!driving;pod.visible=!!driving;fork.visible=holding
-    body.position.y=driving?-.19:riding?.18:walking?.04*Math.abs(Math.sin(phase)):0
+    body.position.y=driving?-.19:riding?.18:.04*walk*Math.abs(Math.sin(phase))
     body.scale.y=driving?.91:scale
     fork.visible=holding&&!driving
     for(let i=0;i<2;i++){
-      const swing=walking?Math.cos(phase+Math.PI*i):0
+      const swing=Math.cos(phase+Math.PI*i)*walk
       legs[i].rotation.x=driving?1.39:riding?.52+swing*.34:swing*.65
       arms[i].rotation.x=driving?1.44:holding&&i===1?2.85:riding?1.05:-swing*.56
       arms[i].rotation.z=!driving&&holding&&i===1?.32:0
