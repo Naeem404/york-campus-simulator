@@ -45,10 +45,12 @@ function departments(v,f){
 // Each floor owns its GPU resources. Repeated furniture is one instanced draw.
 export function buildFloor(v,f){
   const root=new T.Group(),solids=[],actions=[],doors=[],labels=[],steps=[],blocks=[]
-  const station=transit(v),platform=station&&f===v.floors,lib=v.name===library.name
+  const station=transit(v),platform=station&&f===v.floors&&v.floors>1,lib=v.name===library.name
   const lanes=v.name==='York Lanes'&&f===1,vari=v.name==='Vari Hall',faith=v.name===chapel.name
-  const pioneer=v.name==='Pioneer Village',accent=station?(pioneer?'#a34123':'#286687'):faith?'#526f65':lib?'#2e5761':red
+  const pioneer=v.name==='Pioneer Village',yorkU=station&&!pioneer&&v.name==='York University'
   const rooms=departments(v,f),isU=!station&&!lib&&!lanes&&!vari&&!faith&&v.dims[1]>55
+  const tone=['#ae2431','#22624f','#2e5761','#8a5a2b','#593f78','#a03d2c']
+  const accent=station?(pioneer?'#a34123':'#286687'):faith?'#526f65':lib?'#2e5761':isU?tone[[...v.name].reduce((a,c)=>a+c.charCodeAt(0),0)%tone.length]:red
   const W=platform?8:station?14:lib?24:lanes?19:vari?24:Math.min(32,Math.max(15,v.dims[0]*.44))
   const D=platform?49:station?18:lanes?51:lib?23:vari?23:Math.min(40,Math.max(14,v.dims[1]*.33))
   const H=vari?10:station&&f===1?7:rise
@@ -210,6 +212,25 @@ export function buildFloor(v,f){
         }
       }
       sign(`1   ${pioneer?'Southbound   /   York University':'Northbound   /   Pioneer Village'}`,0,3.36,7,8)
+      if(yorkU){
+        for(let z=-D+3.4;z<D;z+=5.4){
+          block('#eef0ec',-4,H-.95,z,8,.17,5.2,0,0,.22)
+          block('#eef0ec',4,H-.95,z,8,.17,5.2,0,0,-.22)
+          block('#aab4b8',0,H-.34,z,1,.24,5.2)
+        }
+        for(const s of[-1,1]){
+          block('#bcd9e3',s*7.9,1.5,0,.09,2.2,2*D-2)
+          block('#343c44',s*7.9,2.76,0,.15,.5,2*D)
+          for(let z=-D+3.5;z<D;z+=3)block('#343c44',s*7.9,1.42,z,.13,2.5,.15)
+          for(let z=-D+9;z<D-5;z+=15){
+            block('#d8d4c9',s*4.6,.5,z,2.7,.16,.74);block('#5c666d',s*4.6,.24,z,.5,.34,.58)
+            rect(s*4.6,z,2.8,.8,true)
+          }
+        }
+      }else{
+        for(let z=-D+3;z<D;z+=5.6)block('#7c3a24',0,H-.72,z,15.6,.4,.5)
+        for(let z=-D+8;z<D;z+=11)block('#ffb46b',0,H-.46,z,2.6,.07,.4)
+      }
     }else{
       const fare=f===v.floors-1
       for(const s of [-1,1]){
@@ -228,6 +249,16 @@ export function buildFloor(v,f){
       sign(`1   ${v.name}   /   ${levelName(v,f)}`,0,3.5,-D+.25,9,0,pioneer?'#9a3925':ink,1)
       for(let j=-12;j<14;j+=3)for(const s of [-1,1])
         block(pioneer?'#c15431':metal,0,H-.26,j,.17,.26,30,s*1.1)
+      if(yorkU){
+        const oc=new T.Mesh(new T.CircleGeometry(3,40),new T.MeshBasicMaterial({color:'#eaf7ff'}))
+        oc.rotation.x=Math.PI/2;oc.scale.x=1.55;oc.position.set(0,H-.3,-5);root.add(oc)
+        for(let j=0;j<22;j++){const a=j*Math.PI/11;block('#c4ced0',Math.sin(a)*4.6,H-.34,-5+Math.cos(a)*3,1.35,.14,.5,-a)}
+      }
+      if(pioneer&&f===1)for(let j=0;j<8;j++){
+        const a=j*Math.PI/4
+        block('#a34123',Math.sin(a)*2.7,H-1.4,Math.cos(a)*2.7,2.4,2.2,.35,a)
+        block('#ce5b31',Math.sin(a)*2.7,H-.2,Math.cos(a)*2.7,2.4,.42,.4,a)
+      }
     }
   }else{
     const hall=vari?12:lib?7.5:lanes?4.7:5
@@ -243,6 +274,25 @@ export function buildFloor(v,f){
           for(const side of [-1,1]){
             const width=section/2-opening
             wall(s*hall,z+side*(opening+width/2),.24,width,wallColor)
+          }
+          if(lanes){
+            const paneW=opening-.95
+            for(const sd of [-1,1]){
+              const gz=z+sd*(.95+paneW/2)
+              block('#b7dbe6',s*hall,1.42,gz,.14,2.18,paneW)
+              block(ink,s*hall,.3,gz,.2,.6,paneW)
+              block(ink,s*hall,1.42,gz,.18,2.16,.16)
+              rect(s*hall,gz,.34,paneW)
+              block(ink,s*hall,1.52,z+sd*opening,.26,3.04,.34)
+              block(ink,s*hall,1.52,z+sd*.95,.22,3.04,.18)
+            }
+            block('#b7dbe6',s*hall,2.62,z,.13,.52,2.26)
+            block('#c9b28f',s*hall,.045,z,.34,.09,1.9)
+            block(wallColor,s*(hall+.07),3.05,z,.36,.6,section-.3)
+          }
+          if(vari){
+            block(ink,s*hall,3.52,z,.32,.4,opening*2+.3)
+            block(accent,s*hall,3.8,z,.26,.16,opening*2+.7)
           }
           if(!lanes&&!lib&&!vari)portal(s*hall,z,title,'room',title,-s*Math.PI/2)
           else sign(title,s*(hall-.18),3.12,z,Math.min(5,section-.3),-s*Math.PI/2,lanes?wallColor:accent)
@@ -267,6 +317,12 @@ export function buildFloor(v,f){
         }else{
           const computer=/Computer|Catalogue|office|lab|Collaboratory|Learning Commons/i.test(title)
           for(const a of [-1,1])table(inside,z+2.1*a,computer)
+          if(lanes&&/Hortons|Aroma|Sushi|Express|Bubble|Popeyes/i.test(title)){
+            const cz=z-section/2+2.4
+            block('#9c5636',inside,1,cz,4.4,1.1,.9);rect(inside,cz,4.5,.95)
+            block('#efe4d2',inside,1.57,cz,4.4,.12,.95)
+            sign('MENU',inside,2.55,cz-1.05,3.4,0,'#3a3f46',.7)
+          }
           if(title==='The Break Room'){
             block('#302441',inside,1,z,1.4,2,.69)
             sign('PLAY',inside,1.45,z+.36,1.24,0,'#762750')
@@ -286,20 +342,46 @@ export function buildFloor(v,f){
           block('#be8757',Math.sin(a)*11,H/2,Math.cos(a)*11,.54,H,.54)
           rect(Math.sin(a)*11,Math.cos(a)*11,.55,.55)
         }
+        for(const [h,r,lw] of [[4.02,10.9,3],[7.92,10.9,3],[9.3,9.1,2.4],[9.85,7.1,1.9],[10.3,5.1,1.4]])
+          block(h>8.4?'#e4d2b4':'#d9c3a4',Math.sin(a)*r,h,Math.cos(a)*r,lw,.46,1.05,a)
+        if(j%2)for(const h of [3.68,7.58])block('#ffe9bd',Math.sin(a)*10.9,h,Math.cos(a)*10.9,1.5,.07,.2,a)
       }
+      for(let j=0;j<12;j++){const a=j*Math.PI/6;block('#d9c3a4',Math.sin(a)*5.9,.02,Math.cos(a)*5.9,.34,.035,9.2,a)}
+      const med=new T.Mesh(new T.CylinderGeometry(1.8,1.8,.05,40),new T.MeshStandardMaterial({color:'#8e3228'}))
+      med.position.y=.03;root.add(med)
+      const med2=new T.Mesh(new T.CylinderGeometry(.6,.6,.06,32),new T.MeshStandardMaterial({color:'#d9b073'}))
+      med2.position.y=.045;root.add(med2)
       const light=new T.Mesh(new T.CylinderGeometry(7,7,.12,48),new T.MeshBasicMaterial({color:'#c4eeff'}))
       light.position.y=H-.23;root.add(light)
       sign('VARI HALL',0,3.4,10,5,0,red)
     }
     if(isU){
-      wall(0,0,4.4,D*1.03,oak)
-      for(const s of [-1,1])for(let i=-1;i<=1;i++)
-        block(glass,2.23*s,2.24,i*D*.31,.09,2.24,D*.28)
-      sign(v.name,0,2.39,D*.515+.06,4.2,0,accent)
+      const Zc=D*.515
+      wall(0,-(Zc+1.6)/2,4.4,Zc-1.6,oak)
+      wall(0,(Zc+1.6)/2,4.4,Zc-1.6,oak)
+      for(const s of [-1,1]){
+        block(oak,s*2.2,3.98,0,.36,1.64,3.5)
+        block(ink,s*2.2,3.08,0,.3,.2,3.34)
+        sign('Connector',s*2.4,3.86,0,2.5,s*Math.PI/2,accent,.8)
+        for(const i of [-1,1])block(glass,s*2.23,2.24,i*D*.31,.09,2.24,D*.28)
+      }
+      labels.push({text:'Connector',x:0,z:0})
+      sign(v.name,0,2.39,Zc+.06,4.2,0,accent)
     }
     if(lanes){
       for(let j=-40;j<=40;j+=8)block('#b2e3f2',0,H-.18,j,5,.08,7.65)
+      for(let j=-44;j<=44;j+=8)block('#8f9aa3',0,H-.16,j,5.6,.16,.32)
+      for(const s of [-1,1])block('#d3b58c',s*4.42,.015,0,.26,.03,D*2-8)
+      for(let z=-D+10;z<D-9;z+=16){
+        block(oak,0,.46,z,3,.13,.64)
+        block('#3f4a55',-1.36,.22,z,.14,.44,.54);block('#3f4a55',1.36,.22,z,.14,.44,.54)
+        rect(0,z,3.1,.72,true)
+        block('#8a9178',0,.52,z+8,1,1.04,1)
+        block('#3e6b42',0,1.24,z+8,.74,.5,.74)
+        rect(0,z+8,1.05,1.05,true)
+      }
       sign('YORK LANES',0,3.38,D-9,6.4,0,red)
+      sign('SHOPS   /   FOOD',0,3.3,-D+9,5.4,0,ink)
     }
     if(lib)sign(`SCOTT   /   ${f}     ${levelName(v,f)}`,0,3.62,D-9,7.7,0,accent)
   }
