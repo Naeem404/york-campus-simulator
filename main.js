@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {paint} from './poster.js'
-import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt} from './world.js'
+import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt,buildingAt} from './world.js'
 import {buildFloor,rise,transit,vertical,levelName} from './inside.js'
 import {colors,student} from './player.js'
 import {initAudio,setAudio,audioReady,sfx,setEngine} from './sounds.js'
@@ -145,10 +145,17 @@ function map(){
   c.translate(400,230);c.scale(scale,scale);c.translate(0,-124)
   c.drawImage(atlas.canvas,-1280,-1280)
   c.textAlign='center';c.font='bold 17px sans-serif'
-  sites.forEach(([,x,z],i)=>{
+  sites.forEach(([name,x,z],i)=>{
     c.fillStyle=visited.has(i)?'#226746':'#a12431';c.beginPath();c.arc(x,z,14,0,7);c.fill();c.fillStyle='white';c.fillText(i+1,x,z+6)
   })
+  c.font='bold 15px sans-serif';c.lineWidth=4
+  sites.forEach(([name,x,z],i)=>{
+    c.strokeStyle='#fff8e6';c.strokeText(name,x,z+33)
+    c.fillStyle='#38211c';c.fillText(name,x,z+33)
+  })
   c.strokeStyle='white';c.lineWidth=3;c.fillStyle='#1962ff';c.beginPath();c.arc(p.x+9,p.z+9,6,0,7);c.fill();c.stroke()
+  c.font='bold 16px sans-serif';c.strokeStyle='#fff';c.lineWidth=4
+  c.strokeText('You are here',p.x+9,p.z+28);c.fillStyle='#1962ff';c.fillText('You are here',p.x+9,p.z+28)
   panel.querySelectorAll('.destinations button').forEach((b,i)=>b.onclick=()=>travel(i))
 }
 $('mapOpen').onclick=$('progress').onclick=map
@@ -159,7 +166,7 @@ const traditions={
   'Winters College':'Winters • Nuit Blanche is the college’s own art crawl.',
   'McLaughlin College':'Mac × Winters • A frosh lip sync battle!'
 }
-const destinations=[[-30,79],[7,9],[56,16],[224,2],[302,47],[-27,233],[-117,302],[-286,210],[-335,276]]
+const destinations=[[-30,79],[7,9],[56,16],[224,2],[302,47],[-27,233],[-117,302],[-279,212],[-335,276]]
 function locate(){
   if(venue){
     $('place').textContent=venue.name
@@ -176,7 +183,7 @@ function locate(){
   const college=colleges.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<57)?.[0]
   if(college!==lastCollege&&traditions[college])message(traditions[college])
   lastCollege=college
-  $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<14?sites[nearest][0]:streetAt(p.x,p.z)||college||(dist<42?sites[nearest][0]:'Keele Campus')
+  $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<14?sites[nearest][0]:buildingAt(p.x,p.z)||streetAt(p.x,p.z)||college||(dist<42?sites[nearest][0]:'Keele Campus')
   $('progress').textContent=`Fall trail  ${visited.size} / ${sites.length}${unlocks.size?`   •   Collectibles ${unlocks.size} / ${Object.keys(games).length}`:''}`
   $('interact').hidden=dist>13
   $('interact').textContent=sites[nearest][4]+(matchMedia('(pointer:coarse)').matches?'':'  [E]')
@@ -185,6 +192,8 @@ function radar(){
   const c=$('radar').getContext('2d')
   if(room)return drawPlan(c,false)
   c.drawImage(atlas.canvas,1180+p.x,1180+p.z,200,200,0,0,280,280)
+  c.font='bold 17px sans-serif';c.textAlign='center'
+  c.strokeStyle='#fffdf3';c.lineWidth=4;c.strokeText('N',140,22);c.fillStyle='#17364d';c.fillText('N',140,22)
   for(const v of entrances){
     c.fillStyle='#17364d';c.fillRect(136+(v.x-p.x)*1.4,136+(v.z-p.z)*1.4,8,8)
   }
@@ -333,7 +342,8 @@ function directory(){
       const row=document.createElement('div'),go=document.createElement('button'),door=document.createElement('button')
       go.textContent=v.name+(transit(v)?' Station':'')
       const sub=document.createElement('small')
-      sub.textContent=v===chapel?'144 Central Square':`${v.floors} ${v.floors===1?'level':'levels'}${v===ross?' + rooftop':''} · ${v.mapped?'Mapped entrance':'Estimated entrance'}`
+      const away=Math.round(Math.hypot(v.x-p.x,v.z-p.z))
+      sub.textContent=(v===chapel?'144 Central Square':`${v.floors} ${v.floors===1?'level':'levels'}${v===ross?' + rooftop':''} · ${v.mapped?'Mapped entrance':'Estimated entrance'}`)+` · ${away}m away`
       go.append(sub);go.onclick=()=>enter(v)
       door.textContent='Outside';door.onclick=()=>outside(v,true)
       row.append(go,door);$('results').append(row)

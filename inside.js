@@ -31,7 +31,13 @@ function departments(v,f){
   if(n===ross.name)return ['North offices','Seminar room','South offices','Faculty lounge']
   if(n==='First Student Centre')return ['The Break Room','Food court','Club offices','Student lounge']
   if(n==='Second Student Centre')return f===4?['Prayer hall','Quiet room','Multi-faith space','Meeting room']:['Break Cafe','Study lounge','Studios','Club offices']
-  if(/Bergeron/.test(n))return ['Design studio','Engineering lab','Learning commons','Project space']
+  if(/Bergeron/.test(n))return [
+    ['High Bay Lab','Welcome desk','Learning commons','Café'],
+    ['Design Commons','Sandbox','Prototyping lab','Breakout rooms'],
+    ['Design studio','Teaching lab','Faculty offices','Study space'],
+    ['Mechanical engineering','Research lab','Seminar room','Graduate space'],
+    ['Project space','Robotics lab','Study lounge','Green terrace']
+  ][f-1]
   if(/Schulich|McEwen/.test(n))return ['Case classroom','Breakout rooms','Business lounge','Group study']
   if(/Osgoode/.test(n))return ['Law library','Seminar room','Student lounge','Moot court']
   if(/Library/.test(n))return ['Book stacks','Reading room','Catalogue','Computers']

@@ -100,7 +100,7 @@ for index,(poly,kind,floors) in enumerate(metadata):
         samples=[(.5,0),(.25,-1),(.75,-1)]
         for x,z in entries:
             u=((x-a[0])*nz-(z-a[1])*nx)/length
-            if -.02<=u<=1.02 and abs((x-a[0])*nx+(z-a[1])*nz)<.5:samples.append((u,100))
+            if -.02<=u<=1.02 and abs((x-a[0])*nx+(z-a[1])*nz)<1.6:samples.append((u,100))
         for u,bonus in samples:
             u=min(1-1.1/length,max(1.1/length,u))
             x=a[0]+u*(b[0]-a[0]);z=a[1]+u*(b[1]-a[1])

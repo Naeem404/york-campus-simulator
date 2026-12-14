@@ -25,7 +25,7 @@ export const library=venueNamed('Scott Library'),central=venueNamed('Central Squ
 export const chapel={...central,name:'Scott Religious Centre',floors:1}
 const extraDoor=(name,x,z,angle)=>({...venueNamed(name),x,z,angle,mapped:false})
 export const entrances=[...venues,extraDoor('Vari Hall',-30.65,78.55,1.89),extraDoor('York Lanes',115,-29,.305),
-  extraDoor('Bergeron Centre for Engineering Excellence',-285,209.2,-.033),
+  extraDoor('Bergeron Centre for Engineering Excellence',-278.4,209.4,.17),
   extraDoor('Second Student Centre',-27,236.38,-2.842),
   extraDoor('Ignat Kaneff Building - Osgoode Hall Law School',-117,303.51,-2.838),
   extraDoor('Seymour Schulich Building',304.9,44.17,-1.309),
@@ -90,6 +90,21 @@ export function streetAt(x,z){
     if(d<best&&d<(width/2+2)**2){best=d;name=street}
   }
   return name
+}
+export function buildingAt(x,z,range=26){
+  let best=range*range,name='',inside
+  for(const [n,,p] of buildings){
+    if(!n)continue
+    let hit=false
+    for(let i=0,j=p.length-1;i<p.length;j=i++){
+      const [a,b]=p[i],[u,v]=p[j],dx=u-a,dz=v-b
+      if((b>z)!==(v>z)&&x<a+dx*(z-b)/dz)hit=!hit
+      const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1),d=(a+t*dx-x)**2+(b+t*dz-z)**2
+      if(d<best){best=d;name=n}
+    }
+    if(hit)inside=n
+  }
+  return inside||name&&`Near ${name}`
 }
 function landscape(scene){
   const c=canvas(4096),colors={paved:'#aaa59f',woods:'#929545',pitch:'#90ae5a',path:'#ded7c9',road:'#66676b',water:'#51acbe'}
@@ -168,6 +183,38 @@ function landscape(scene){
       }
       ctx.fillStyle=ctx===atlas?'#ac6854':'#44263a48';ctx.fill('evenodd');ctx.restore()
     }
+  }
+  atlas.textAlign='center';atlas.textBaseline='middle'
+  const labelled=new Set()
+  for(const [name,,p] of buildings){
+    if(!name||labelled.has(name))continue
+    const X=p.map(a=>a[0]),Z=p.map(a=>a[1]),w=Math.max(...X)-Math.min(...X),d=Math.max(...Z)-Math.min(...Z)
+    if(Math.min(w,d)<16&&Math.max(w,d)<34)continue
+    labelled.add(name)
+    const short=({'Ignat Kaneff Building - Osgoode Hall Law School':'Osgoode Hall','Bergeron Centre for Engineering Excellence':'Bergeron Centre','Second Student Centre':'Student Centre 2','First Student Centre':'Student Centre','Rob and Cheryl McEwen Graduate Study and Research Building':'McEwen','Health, Nursing and Environmental Studies':'Health Nursing ES','Lorna R. Marsden Honour Court & Welcome Centre':'Marsden Centre','The Joan and Martin Goldfarb Gallery of York University':'Goldfarb Gallery','York University Plant Growth Facility':'Plant Growth','Stephan E. Quinlan Building':'Quinlan','Victor Phillip Dahdaleh Building':'Dahdaleh','Bennett Centre for Student Services':'Bennett Centre','Farquharson Life Sciences':'Farquharson','Steacie Science & Engineering Library':'Steacie Library','Petrie Science & Engineering':'Petrie','Toronto Track & Field Centre':'Track & Field','Allan I. Carswell Astronomical Observatory':'Observatory','Neuroscience Laboratory and Research Building':'Neuroscience','The Pond Road Residence':'Pond Residence','Skennen’kó:wa Gamig':'Skennen’kó:wa','Executive Learning Centre':'Executive Learning'}[name]||name)
+    atlas.font='600 8.6px sans-serif'
+    const cx=(Math.min(...X)+Math.max(...X))/2,cz=(Math.min(...Z)+Math.max(...Z))/2
+    atlas.strokeStyle='#f4ecd8';atlas.lineWidth=2.6;atlas.strokeText(short,cx,cz)
+    atlas.fillStyle='#2d2016';atlas.fillText(short,cx,cz)
+  }
+  atlas.font='600 8.2px sans-serif'
+  const seenStreets=new Set()
+  for(const [t,w,p,,,,name] of ground){
+    if(!name||(t!=='road'&&t!=='path'))continue
+    if(seenStreets.has(name))continue
+    let longest=0,mid=null,angle=0
+    for(let i=1;i<p.length;i++){
+      const [a,b]=p[i-1],[u,v]=p[i],l=Math.hypot(u-a,v-b)
+      if(l>longest){longest=l;mid=[(a+u)/2,(b+v)/2];angle=Math.atan2(v-b,u-a)}
+    }
+    if(!mid||longest<55)continue
+    seenStreets.add(name)
+    atlas.save();atlas.translate(...mid)
+    if(Math.abs(angle)>Math.PI/2)angle+=Math.PI
+    atlas.rotate(angle)
+    atlas.strokeStyle='#3f3b32';atlas.lineWidth=2.4;atlas.strokeText(name,0,-w/2-3.6)
+    atlas.fillStyle='#f7efdb';atlas.fillText(name,0,-w/2-3.6)
+    atlas.restore()
   }
   for(let i=trees.length-1;i>=0;i--){
     const [x,z]=trees[i]

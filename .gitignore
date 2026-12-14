@@ -10,3 +10,5 @@ floor*.html
 library.html
 repo.json
 campus-simulator/
+
+.vercel
