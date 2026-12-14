@@ -63,6 +63,11 @@ kbd{position:absolute;top:110%;font:600 13px 'Outfit Variable';color:white;text-
 #actions button.on{background:var(--red);color:white}
 #hint,#toast,#interact{position:absolute;bottom:42px;left:50%;translate:-50%;white-space:nowrap;font-size:14px}
 #toast{top:19%;bottom:auto;pointer-events:none;max-width:92%;text-align:center;white-space:normal}
+#zone{position:absolute;top:23%;left:0;right:0;text-align:center;pointer-events:none;opacity:0}
+#zone.show{animation:zoneIn 3.1s cubic-bezier(.2,.7,.3,1) both}
+#zone small{display:block;font:600 12px 'Outfit Variable',sans-serif;letter-spacing:.38em;text-transform:uppercase;color:#fffaf0d9;text-shadow:0 1px 8px #132b3d99}
+#zone b{display:block;font:400 clamp(34px,5.6vw,62px)/1.08 'DM Serif Display',serif;color:#fffaf0;text-shadow:0 3px 24px #132b3d8c,0 1px 3px #132b3da6;letter-spacing:-.01em;padding:0 6vw}
+@keyframes zoneIn{0%{opacity:0;translate:0 16px}12%{opacity:1;translate:0 0}76%{opacity:1}100%{opacity:0;translate:0 -8px}}
 #interact{bottom:102px;font-size:18px}
 #stick{display:none}
 .playing footer span,.playing #city{display:none}

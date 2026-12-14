@@ -1,5 +1,5 @@
 // Synthesized sound effects. No audio files; everything is generated.
-let ctx,master,engine
+let ctx,master,engine,jet
 export function audioReady(){return ctx&&ctx.state==='running'}
 export function audioContext(){return ctx}
 export function initAudio(){
@@ -53,11 +53,28 @@ export const sfx={
   projector:()=>{noise(0,.2,2400,.08);tone(1470,.1,.35,'sine',.06)},
   train:()=>{noise(0,1.1,240,.2);tone(300,.2,.9,'sine',.07,-60)},
   keyboard:()=>tone(1600,0,.04,'square',.05),
+  bump:(v=1)=>{noise(0,.11,300,Math.min(.22,.05+v*.16));tone(85,0,.17,'sine',Math.min(.32,.1+v*.2),-45)},
+  hey:()=>{tone(392,0,.09,'triangle',.12);tone(523,.09,.14,'triangle',.12)},
+}
+export function setJet(v){
+  if(!jet)return
+  jet.g.gain.setTargetAtTime(.02+v*.13,ctx.currentTime,.07)
+  jet.f.frequency.setTargetAtTime(360+v*820,ctx.currentTime,.07)
 }
 export function setEngine(mode){
   if(!audioReady())return
-  if(engine){engine.stop();engine=null}
+  if(engine){engine.stop();engine=null;jet=null}
   if(!mode)return
+  if(mode==='jet'){
+    const src=ctx.createBufferSource(),b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),s=b.getChannelData(0)
+    for(let i=0;i<s.length;i++)s[i]=Math.random()-.5
+    src.buffer=b;src.loop=true
+    const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=380;f.Q.value=.55
+    const g=ctx.createGain();g.gain.value=.02
+    src.connect(f).connect(g).connect(master);src.start()
+    jet={f,g};engine=src
+    return
+  }
   const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter()
   o.type=mode==='car'?'sawtooth':'triangle'
   o.frequency.value=mode==='car'?55:110

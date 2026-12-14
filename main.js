@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {paint} from './poster.js'
-import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt,buildingAt} from './world.js'
+import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt,buildingAt,box,tube,part} from './world.js'
 import {buildFloor,rise,transit,vertical,levelName} from './inside.js'
 import {colors,student} from './player.js'
-import {initAudio,setAudio,audioReady,sfx,setEngine} from './sounds.js'
+import {initAudio,setAudio,audioReady,sfx,setEngine,setJet} from './sounds.js'
 import {games,benchPress,robotArm,findBook,filmNight,lassondeChant,booksFound} from './games.js'
 
 const $=id=>document.getElementById(id)
@@ -17,6 +17,7 @@ const paths={
   car:'M4 14l1.5-4.5A2 2 0 0 1 7.4 8h9.2a2 2 0 0 1 1.9 1.5L20 14m-16 0h16a1 1 0 0 1 1 1v3h-2.5m-13.5 0H3v-3a1 1 0 0 1 1-1Zm4.5 4a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0Zm12 0a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0Z',
   fork:'M6 2v7q0 4 6 4t6-4V2m-6 0v20',
   jump:'M12 19V3m-7 7 7-7 7 7M5 21h14',
+  jet:'M7 4h4v10H7Zm6 0h4v10h-4ZM9 14l-1.5 5M15 14l1.5 5M9 4V2.5m6 1.5V2.5',
   muted:'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m-5 0 5-5',
   volume:'M3 9h4l6-5v16l-6-5H3Zm14-1q4 4 0 8m3-11q6 7 0 14',
   door:'M21 3h-9v18h9M2 12h11m-4-4-4 4 4 4',
@@ -31,7 +32,7 @@ $('sound').onclick=async()=>{
   await setAudio(next)
   $('sound').innerHTML=icon(audioReady()?'volume':'muted')
   $('sound').ariaLabel=audioReady()?'Mute sound':'Enable sound'
-  if(audioReady()){sfx.ding();setEngine(driving?'car':riding?'bike':null)}
+  if(audioReady()){sfx.ding();setEngine(driving?'car':riding?'bike':jetpack?'jet':null)}
 }
 for(let i=0;i<21;i++){
   const leaf=document.querySelector('.maple').cloneNode(true)
@@ -45,11 +46,59 @@ if(!colors.Body.includes(style.Body))style.Body=style.Body==='Petite'?'Slim':'Av
 style.Gender??='Neutral'
 const visited=new Set(JSON.parse(localStorage.getItem('york-trail')||'[]'))
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.07,800)
-let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false,walkAmt=0,faceYaw=0,camLen=4.4
+let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false,walkAmt=0,faceYaw=0,camLen=4.4,jetpack=false,jetHeld=false,thrust=0,bumpAt=0,shake=0
 const unlocks=new Set(JSON.parse(localStorage.getItem('york-unlocks')||'[]'))
-let yaw=0,pitch=.14,phase=0,jump=0,velocity=0,t=0,nearest=-1,dist=0,boost=0,lastStep=0
+let yaw=0,pitch=.14,phase=0,jump=0,velocity=0,t=0,nearest=-1,dist=0,boost=0,lastStep=0,lastPlace='',zoneAt=-9
 let toastTimer,arcadeTimer,resizeTimer
-const p=new T.Vector3(),keys=new Set(),joy={x:0,y:0}
+const p=new T.Vector3(),keys=new Set(),joy={x:0,y:0},fly={x:0,z:0}
+function tag(text){
+  const c=document.createElement('canvas');c.width=512;c.height=104
+  const g=c.getContext('2d')
+  g.fillStyle='#132b3dd9';g.beginPath();g.roundRect(8,12,496,80,40);g.fill()
+  g.font='600 38px "Outfit Variable",sans-serif';g.textAlign='center';g.textBaseline='middle'
+  g.fillStyle='#fffaf0';g.fillText(text,256,54,470)
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+  const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true}))
+  s.scale.set(2.9,.59,1);s.position.y=2.62
+  return s
+}
+const castSpec=[
+  {name:'CEO of York University',x:13,z:73,a:2.9,prop:'lanyard',style:{Body:'Broad',Gender:'Man',Hoodie:'#23262b',Hair:'#1c1717',Skin:'#a5683f'},line:'"Welcome to my campus. The fork? That was my idea. You\'re welcome."'},
+  {name:'Jackie Wang',x:-119,z:300,a:.6,prop:'glasses',style:{Body:'Average',Gender:'Man',Hoodie:'#24446e',Hair:'#151312',Skin:'#d9a074'},line:'Jackie Wang: "Beautiful day on campus. The geese still owe me twenty dollars."'},
+  {name:'SpeakerLegend',x:10,z:12,a:-.5,prop:'speaker',style:{Body:'Average',Gender:'Man',Hoodie:'#7d94ab',Hair:'#211b1b',Skin:'#a56f45'},line:'SpeakerLegend: "Every walk needs a soundtrack. Volume stays respectful. Legend stays loud."'},
+  {name:'Jawbreaker Girl',x:110,z:-25,a:2.4,prop:'orb',style:{Body:'Slim',Gender:'Woman',Hoodie:'#efd4dc',Hair:'#171315',Skin:'#bd8258'},line:'Jawbreaker Girl: "Six layers in. This jawbreaker is basically a planet now."'},
+  {name:'CityBoyJJ',x:213,z:11,a:-1.2,prop:'chain',style:{Body:'Slim',Gender:'Man',Hoodie:'#1e2026',Hair:'#1a1616',Skin:'#8a5230'},line:'CityBoyJJ: "City boy semester — straight A\'s in vibes, minor in poutine."'}
+]
+const cast=castSpec.map((c,i)=>{
+  const m=student(c.style),{body,arms,fork}=m.userData
+  const y=elevation(c.x,c.z)
+  m.position.set(c.x,y,c.z);m.rotation.y=c.a
+  if(c.prop==='speaker'){
+    box(body,'#22262f',0,2.04,0,.5,.27,.32)
+    box(body,'#3c4450',0,2.03,-.17,.42,.17,.02)
+    for(const s of [-1,1])part(body,new T.CylinderGeometry(.075,.075,.03,14),'#11151b',s*.12,2.03,-.18).rotation.x=Math.PI/2
+    box(body,'#b8bec4',0,2.19,0,.36,.04,.2)
+  }
+  if(c.prop==='orb'){
+    fork.clear()
+    part(arms[1],new T.SphereGeometry(.11,16,12),'#55a8d9',0,-.68,-.04)
+    const ring=part(arms[1],new T.TorusGeometry(.11,.028,8,18),'#3f9e70',0,-.68,-.04)
+    ring.rotation.set(1.1,.4,0)
+  }
+  if(c.prop==='glasses'){
+    for(const s of [-1,1])box(body,'#14171d',s*.1,1.61,-.225,.15,.09,.02)
+    box(body,'#14171d',0,1.62,-.225,.07,.025,.02)
+  }
+  if(c.prop==='chain'){
+    box(body,'#e3c668',0,1.2,-.205,.045,.14,.02)
+    box(body,'#e3c668',0,1.27,-.205,.13,.04,.02)
+    box(body,'#1a1616',0,1.44,-.21,.3,.1,.05)
+  }
+  if(c.prop==='lanyard')box(body,'#f2ede0',0,1.08,-.205,.13,.19,.02)
+  m.add(tag(c.name))
+  scene.add(m)
+  return {...c,model:m,y,greet:0,seed:i*2.1}
+})
 const inside=new T.Scene()
 inside.background=new T.Color('#d4e8ed')
 inside.fog=new T.Fog('#e9dbc9',32,96)
@@ -81,7 +130,7 @@ function init(){
   resize()
 }
 function pause(){
-  keys.clear();joy.x=joy.y=0;$('stick').firstElementChild.style.transform=''
+  keys.clear();joy.x=joy.y=0;jetHeld=false;fly.x=fly.z=0;$('stick').firstElementChild.style.transform=''
 }
 function modal(html){
   pause();clearTimeout(arcadeTimer);panel.innerHTML=html
@@ -117,7 +166,7 @@ $('settings').onclick=()=>{
   modal(`<h2>Settings</h2>
     <label>Time of day<select id="day"><option>Afternoon</option><option>Golden hour</option></select></label>
     <label>Graphics<select id="quality"><option>Low</option><option>Medium</option><option>High</option></select></label>
-    <p>Move with WASD or arrows. Drag to look. Shift runs, Space jumps, B toggles your bike, C drives the SARIT and F holds a fork. M opens the map, G lists buildings. Use E at a stop or door.</p>
+    <p>Move with WASD or arrows. Drag to look. Shift runs, Space jumps, B toggles your bike, C drives the SARIT and F holds a fork. J straps on the jetpack — hold Space to rocket forward over the rooftops. M opens the map, G lists buildings. Use E at a stop or door.</p>
     <p>On touchscreens, move with the left stick, swipe to look and tap the action buttons. Tap the minimap to travel.</p>
     <button id="edit">Customize character</button>${playing?'<button id="home">Return to title</button>':''}<button id="save" class="primary">Done</button>
     <p><small>Elevation: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Mapzen Terrain Tiles</a>. Map: &copy; OpenStreetMap contributors. <a href="/keele-data.json" download>Download map data (ODbL 1.0)</a>.</small></p>`)
@@ -133,7 +182,7 @@ $('settings').onclick=()=>{
 function travel(index){
   clearInterior()
   const [,x,z,angle]=sites[index]
-  setEngine(null);if(driving){driving=false;$('car').classList.remove('on')}
+  setEngine(jetpack?'jet':null);if(driving){driving=false;$('car').classList.remove('on')}
   p.set(x,elevation(x,z),z);yaw=angle;pitch=index===3?.04:index>=4&&index<=7?-.055:.085;velocity=jump=0;player.rotation.y=-angle
   dialog.close();locate();message('')
 }
@@ -161,6 +210,15 @@ function map(){
 }
 $('mapOpen').onclick=$('progress').onclick=map
 let lastCollege=''
+function banner(name){
+  const z=$('zone')
+  z.querySelector('b').textContent=name
+  z.classList.remove('show');void z.offsetWidth;z.classList.add('show')
+}
+function zone(name){
+  if(name===lastPlace||t<zoneAt)return
+  lastPlace=name;zoneAt=t+3.4;banner(name)
+}
 const traditions={
   'Norman Bethune College':'Bethune Dragons • Dragonweek once featured Waterwars and Torch Day.',
   'Stong College':'Stong Spartans • Frosh has included a Toronto scavenger hunt.',
@@ -171,6 +229,7 @@ const destinations=[[-30,79],[7,9],[56,16],[224,2],[302,47],[-27,233],[-117,302]
 function locate(){
   if(venue){
     $('place').textContent=venue.name
+    if(playing)zone(venue.name)
     $('levels').innerHTML=icon('layers')+(roof?'Rooftop':`${floor} / ${venue.floors} &nbsp;•&nbsp; ${levelName(venue,floor)}`)
     $('interact').hidden=true
     return
@@ -184,7 +243,9 @@ function locate(){
   const college=colleges.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<57)?.[0]
   if(college!==lastCollege&&traditions[college])message(traditions[college])
   lastCollege=college
-  $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<14?sites[nearest][0]:buildingAt(p.x,p.z)||streetAt(p.x,p.z)||college||(dist<42?sites[nearest][0]:'Keele Campus')
+  const place=focus?.kind==='outside'?focus.data.name:dist<14?sites[nearest][0]:buildingAt(p.x,p.z)||streetAt(p.x,p.z)||college||(dist<42?sites[nearest][0]:'Keele Campus')
+  $('place').textContent=place
+  if(playing&&focus?.kind!=='outside'&&!place.startsWith('Near '))zone(place)
   $('progress').textContent=`Fall trail  ${visited.size} / ${sites.length}${unlocks.size?`   •   Collectibles ${unlocks.size} / ${Object.keys(games).length}`:''}`
   $('interact').hidden=dist>13
   $('interact').textContent=sites[nearest][4]+(matchMedia('(pointer:coarse)').matches?'':'  [E]')
@@ -251,14 +312,14 @@ function clearInterior(){
   room=ride=venue=focus=null;roof=false;floor=1
   scene.add(player)
   for(const el of ['journey','levels','exit','entry'])$(el).hidden=true
-  $('ride').hidden=$('car').hidden=$('progress').hidden=false
+  $('ride').hidden=$('car').hidden=$('jet').hidden=$('progress').hidden=false
   document.body.classList.remove('indoors')
   for(const e of entrances)if(e.door)e.door.rotation.y=0
 }
 function spawn(x,y,z,angle){
   pause();dialog.close()
   p.set(x,y,z);yaw=angle;player.rotation.y=faceYaw=-angle
-  pitch=.07;velocity=jump=0
+  pitch=.07;velocity=jump=fly.x=fly.z=0
   focus=null;$('entry').hidden=true
   locate();radar()
 }
@@ -272,8 +333,9 @@ function enter(v,f=1){
   venue=v;floor=f;roof=f==='roof'
   if(riding)$('ride').click()
   if(driving){driving=false;$('car').classList.remove('on');$('car').hidden=true}
+  if(jetpack){jetpack=false;$('jet').classList.remove('on')}
   document.body.classList.add('indoors')
-  $('hint').hidden=$('ride').hidden=$('car').hidden=$('progress').hidden=true
+  $('hint').hidden=$('ride').hidden=$('car').hidden=$('jet').hidden=$('progress').hidden=true
   $('levels').hidden=$('exit').hidden=false
   $('exit').innerHTML=icon('door')+(roof?'Leave rooftop':transit(v)?'Exit station':'Exit building')
   if(roof){
@@ -374,6 +436,10 @@ function nearestAction(){
         focus={kind:'outside',text:`Enter ${v.name}`,data:v};best=d
       }
     }
+    for(const c of cast){
+      const d=Math.hypot(c.x-p.x,c.z-p.z)
+      if(d<3.6&&d<best){focus={kind:'meet',text:`Say hi to ${c.name}`,data:c};best=d}
+    }
   }
   $('entry').hidden=!focus
   if(!focus)return
@@ -385,6 +451,7 @@ function useAction(){
   nearestAction()
   if(!focus)return interact()
   const {kind,data}=focus
+  if(kind==='meet'){data.greet=t+2.2;sfx.hey();return message(data.line)}
   if(kind==='lift')return floorGuide()
   if(kind==='arcade')return arcade()
   if(kind==='game')return playGame(data)
@@ -441,23 +508,38 @@ function collision(x,z,pad,cam){
 $('ride').onclick=()=>{
   $('ride').classList.toggle('on',riding=!riding)
   if(riding&&driving){driving=false;$('car').classList.remove('on')}
-  setEngine(riding?'bike':driving?'car':null)
+  if(riding&&jetpack){jetpack=false;$('jet').classList.remove('on')}
+  setEngine(riding?'bike':driving?'car':jetpack?'jet':null)
 }
 $('car').onclick=()=>{
   if(room||roof)return message('SARIT only runs outdoors.')
   $('car').classList.toggle('on',driving=!driving)
   if(driving&&riding){riding=false;$('ride').classList.remove('on')}
-  setEngine(driving?'car':riding?'bike':null)
+  if(driving&&jetpack){jetpack=false;$('jet').classList.remove('on')}
+  setEngine(driving?'car':riding?'bike':jetpack?'jet':null)
   if(driving){sfx.ding();message('SARIT electric drive  ·  32 km/h  ·  C to park')}
 }
 $('fork').onclick=()=>{$('fork').classList.toggle('on',holding=!holding)}
+$('jet').onclick=()=>{
+  if(room||roof)return message('Jetpack only works outdoors.')
+  $('jet').classList.toggle('on',jetpack=!jetpack)
+  if(jetpack){
+    if(riding){riding=false;$('ride').classList.remove('on')}
+    if(driving){driving=false;$('car').classList.remove('on')}
+    sfx.lift();message('Jetpack engaged — hold Space, aim with the mouse')
+  }else fly.x=fly.z=0
+  setEngine(jetpack?'jet':driving?'car':riding?'bike':null)
+}
 $('jump').onclick=()=>{if(jump===0)velocity=5.8}
+$('jump').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);jetHeld=true}
+$('jump').onpointerup=$('jump').onpointercancel=$('jump').onlostpointercapture=()=>jetHeld=false
+window.addEventListener('pointerup',()=>jetHeld=false)
 window.onkeydown=e=>{
   if(!playing||dialog.open||e.ctrlKey||e.altKey||e.metaKey)return
   e.preventDefault();keys.add(e.code)
   if(e.repeat)return
   if(e.code==='KeyE')return useAction()
-  const id={Space:'jump',KeyB:'ride',KeyC:'car',KeyV:'view',KeyF:'fork',KeyM:'mapOpen',KeyG:'directory',Escape:'settings'}[e.code]
+  const id={Space:'jump',KeyB:'ride',KeyC:'car',KeyV:'view',KeyF:'fork',KeyJ:'jet',KeyM:'mapOpen',KeyG:'directory',Escape:'settings'}[e.code]
   if(id&&!$(id).hidden)$(id).click()
 }
 window.onkeyup=e=>keys.delete(e.code)
@@ -485,27 +567,57 @@ function move(dt){
   const speed=driving?32/3.6:(riding?7:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
   const step=dt*speed*Math.min(1,mag)/Math.max(1,mag)
   const dx=step*(x*Math.cos(yaw)-z*Math.sin(yaw)),dz=step*(x*Math.sin(yaw)+z*Math.cos(yaw))
+  const firing=jetpack&&!room&&!roof&&(keys.has('Space')||jetHeld)
+  thrust+=((firing?1:0)-thrust)*Math.min(1,dt*6)
+  if(firing){
+    fly.x+=dt*(Math.sin(yaw)*16+x*26)
+    fly.z+=dt*(-Math.cos(yaw)*16+z*26)
+    const f=Math.hypot(fly.x,fly.z)
+    if(f>17){fly.x*=17/f;fly.z*=17/f}
+  }else if(fly.x||fly.z){
+    const k=Math.exp(-3.5*dt);fly.x*=k;fly.z*=k
+    if(Math.hypot(fly.x,fly.z)<.4)fly.x=fly.z=0
+  }
   const oldX=p.x,oldZ=p.z
+  const pad=driving?.68:.36
   if(ride)advanceRide(dt)
-  else{
-    const pad=driving?.68:.36
-    if(!collision(p.x+dx,p.z,pad))p.x+=dx
-    if(!collision(p.x,p.z+dz,pad))p.z+=dz
+  else if(jetpack&&jump>30){
+    p.x=T.MathUtils.clamp(p.x+dx+fly.x*dt,-1148,838)
+    p.z=T.MathUtils.clamp(p.z+dz+fly.z*dt,-851,738)
+  }else{
+    const stuck=collision(p.x,p.z,0),fast=Math.hypot(fly.x,fly.z)
+    if(!collision(p.x+dx+fly.x*dt,p.z,pad)||stuck)p.x+=dx+fly.x*dt
+    else{fly.x=0;if(fast>7){sfx.bump(1);shake=Math.max(shake,.55)}}
+    if(!collision(p.x,p.z+dz+fly.z*dt,pad)||stuck)p.z+=dz+fly.z*dt
+    else{fly.z=0;if(fast>7){sfx.bump(1);shake=Math.max(shake,.55)}}
+  }
+  if(!ride&&!room&&!roof){
+    for(const c of cast){
+      const dx2=p.x-c.x,dz2=p.z-c.z,d2=Math.hypot(dx2,dz2)
+      if(d2>.001&&d2<.85&&jump<1.5){
+        p.x+=dx2/d2*(.85-d2);p.z+=dz2/d2*(.85-d2)
+        if(t>bumpAt){bumpAt=t+.5;c.greet=t+1.4;sfx.bump(.5);shake=Math.max(shake,.3)}
+      }
+    }
   }
   const d=Math.hypot(p.x-oldX,p.z-oldZ)
   if(d>.0001){
-    const target=Math.atan2(-dx,-dz)
+    const target=Math.atan2(-(p.x-oldX),-(p.z-oldZ))
     faceYaw+=Math.atan2(Math.sin(target-faceYaw),Math.cos(target-faceYaw))*Math.min(1,dt*12)
     player.rotation.y=faceYaw
-    phase+=d*(riding||driving?1.5:4)
+    phase+=d*(riding||driving||fly.x||fly.z?1.5:4)
   }
-  velocity-=dt*16;jump=Math.max(0,jump+dt*velocity)
+  velocity=T.MathUtils.clamp(velocity+dt*(firing?27:0)-dt*16,-12,firing?9.5:5.6)
+  const landing=jump>0&&jump+dt*velocity<=0&&velocity<-4.5
+  jump=T.MathUtils.clamp(jump+dt*velocity,0,jetpack?34:50)
+  if(landing){sfx.thunk();shake=Math.max(shake,.5)}
+  if(jetpack)setJet(thrust)
   if(!jump)velocity=0
   if(!room)p.y=roof?ross.roofHeight:elevation(p.x,p.z)
   else if(!ride)p.y=0
   player.position.copy(p);player.position.y+=jump
   walkAmt+=((mag>.18?1:0)-walkAmt)*Math.min(1,dt*9)
-  player.pose(phase,walkAmt,riding,holding,jump,driving)
+  player.pose(phase,walkAmt,riding,holding,jump,driving,jetpack?thrust:undefined)
   const stepMark=Math.floor(phase/Math.PI)
   if(stepMark!==lastStep){
     lastStep=stepMark
@@ -525,6 +637,15 @@ function move(dt){
   }else{
     camera.position.copy(target).addScaledVector(back,reach-.21)
     camera.position.y=T.MathUtils.clamp(camera.position.y,p.y+.36,room?4.45:Infinity);camera.lookAt(target)
+  }
+  if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake*.6;shake*=Math.exp(-5*dt);if(shake<.01)shake=0}
+  if(!room)for(const c of cast){
+    const near=(p.x-c.x)**2+(p.z-c.z)**2<16900
+    if(!(c.model.visible=near))continue
+    const greeting=t<c.greet
+    if(greeting)c.model.rotation.y=Math.atan2(c.x-p.x,c.z-p.z)
+    c.model.position.y=c.y+(greeting?Math.abs(Math.sin((c.greet-t)*7))*.22:0)
+    c.model.pose(t*2.3+c.seed,.08,false,greeting,0,false)
   }
 }
 let last=0,refresh=0
@@ -556,4 +677,4 @@ $('play').onclick=async()=>{
   }
   $('play').innerHTML=playText;$('play').disabled=false
 }
-if(import.meta.env.DEV)window.york={travel,sites,blocked,p,camera,enter,venues,entrances,collision,spawn,useAction,stats:()=>renderer.info.render,state:()=>({room,venue,floor,ride,focus})}
+if(import.meta.env.DEV)window.york={travel,sites,blocked,p,camera,enter,venues,entrances,collision,spawn,useAction,cast,stats:()=>renderer.info.render,state:()=>({room,venue,floor,ride,focus,jetpack,jump,fly:{...fly},jetHeld,thrust,space:keys.has('Space'),velocity})}

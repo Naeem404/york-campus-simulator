@@ -47,6 +47,20 @@ export function student(style){
   box(fork,'#dbdedf',0,-.25,0,.04,.64,.05)
   box(fork,'#dbdedf',0,-.56,0,.28,.1,.05)
   for(let i=0;i<4;i++)box(fork,'#eeeeee',i*.08-.12,-.72,0,.035,.29,.05)
+  const pack=new T.Group();body.add(pack);pack.position.set(0,1.3,.47)
+  const flames=[]
+  for(const s of [-1,1]){
+    tube(pack,'#aeb7be',s*.19,0,0,.115,.56)
+    tube(pack,'#5d6770',s*.19,.33,0,.09,.1)
+    part(pack,new T.CylinderGeometry(.055,.085,.1,10),'#434b53',s*.19,-.33,0)
+    const outer=part(pack,new T.ConeGeometry(.085,.5,9),'#ff8a2a',s*.19,-.62,0)
+    outer.rotation.x=Math.PI
+    const inner=part(pack,new T.ConeGeometry(.045,.3,8),'#ffd23e',s*.19,-.58,0)
+    inner.rotation.x=Math.PI
+    flames.push(outer,inner)
+  }
+  box(pack,'#4a525b',0,.32,-.07,.52,.14,.12)
+  box(pack,'#4a525b',0,-.12,-.07,.44,.1,.1)
   tube(bike,'#be202c',0,.7,0,.05,1.05).rotation.x=Math.PI/2
   tube(bike,dark,0,.73,-.55,.04,.78)
   box(bike,dark,0,1.11,-.55,.8,.05,.06)
@@ -74,20 +88,27 @@ export function student(style){
   pod.traverse(m=>{if(m.isMesh)m.castShadow=true})
   const shadow=part(root,new T.CircleGeometry(.41,20),'#312031',0,.045,0)
   shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.33;shadow.castShadow=false
-  root.pose=(phase,walk,riding,holding,jump,driving)=>{
+  root.pose=(phase,walk,riding,holding,jump,driving,jet)=>{
+    const suited=jet!==undefined
     shadow.position.y=.045-jump
     shadow.scale.setScalar(driving?2.4:1)
-    bike.visible=riding&&!driving;pod.visible=!!driving;fork.visible=holding
+    shadow.material.opacity=.33*Math.max(.1,1-jump*.03)
+    bike.visible=riding&&!driving;pod.visible=!!driving
+    pack.visible=suited&&!driving
     body.position.y=driving?-.19:riding?.18:.04*walk*Math.abs(Math.sin(phase))
     body.scale.y=driving?.91:scale
+    body.rotation.x=suited&&jump>.4?.14+(jet||0)*.18:0
     fork.visible=holding&&!driving
+    flames.forEach((f,i)=>{f.visible=suited&&jet>.04;f.scale.y=.25+(jet||0)*(1.15+.4*Math.sin(phase*11+i*2.4))})
     for(let i=0;i<2;i++){
       const swing=Math.cos(phase+Math.PI*i)*walk
       legs[i].rotation.x=driving?1.39:riding?.52+swing*.34:swing*.65
       arms[i].rotation.x=driving?1.44:holding&&i===1?2.85:riding?1.05:-swing*.56
       arms[i].rotation.z=!driving&&holding&&i===1?.32:0
+      if(suited&&jump>.4&&!driving){legs[i].rotation.x=.3-i*.38;arms[i].rotation.x=-.3-(jet||0)*.7}
     }
   }
+  root.userData={body,arms,legs,fork,pack}
   root.pose(0,false,false,false,0,false)
   return root
 }
