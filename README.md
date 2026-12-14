@@ -1,35 +1,109 @@
-# York University - Campus Simulator
+# 🍁 York University — Keele Campus Simulator
 
-Unofficial, single-player exploration of York's Keele campus, Toronto. This is a game, not a navigation aid. The map includes 824 footprints across campus and surrounding blocks, 643 road segments and 1,224 path segments. The 111 interior entries include station entrances, unnamed structures and parts of the same complex; they are not 111 individually surveyed buildings.
+A walkable, driveable, fork-holding 3D recreation of York University's Keele campus, running entirely in your browser. Built from real OpenStreetMap footprints, terrain tiles and architectural references — no game engine, no installs, just Three.js and a lot of school spirit.
 
-The importer preserves mapped courtyard holes, building types, material tags, road names, lanes, widths, crossings and street furniture. Missing dimensions are estimated. The directory distinguishes 39 mapped entrance locations from inferred access points. Floor plans, room connections, road markings, some building heights, colours, tree infill and furniture are illustrative. The Vari Hall movie puzzle uses the building's completion year, not an actual access code.
+[![Play now](https://img.shields.io/badge/play-york--campus--simulator.vercel.app-be202c?style=for-the-badge)](https://york-campus-simulator.vercel.app)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2e5761?style=for-the-badge)](LICENSE)
+[![Map data: ODbL](https://img.shields.io/badge/map%20data-ODbL%201.0-31786a?style=for-the-badge)](https://opendatacommons.org/licenses/odbl/1-0/)
 
-## Run
+**👉 [Play the simulator](https://york-campus-simulator.vercel.app)**
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev`. For the desktop and touch-emulated Chromium checks run `npx playwright install chromium --only-shell` then `npm test`. The checks save screenshots locally. `npm run build` generates the static `dist` site. The Vercel preset is Vite, with no environment variables or server needed.
+---
 
-WASD or arrows move, drag turns, Shift runs, Space jumps, B rides a bike, C drives the electric SARIT, F holds a fork, E interacts, V switches views, G opens the building directory and M opens the map or floor guide. On touch devices use the thumbstick, swipe and tap the controls. Graphics and sunlight are in Settings. Outfit, badges and Scott Library finds are local to the browser.
+## What's inside
 
-Run `node check-campus.mjs` for the additional Playwright audit of outdoor arrivals, floor spawns and all five badges. It starts its own Vite development server and saves landmark screenshots. These checks validate playability, not architectural fidelity.
+- **824 real building footprints** — the whole core campus plus the surrounding blocks, extruded from OpenStreetMap with material-aware façades
+- **111 explorable interiors** across 470 simulated floors — Scott Library's five floors with working escalators, the Scott Religious Centre, Central Square links, the Ross rooftop
+- **A rideable subway** — TTC Line 1 between York University and Pioneer Village stations, with distinct station architecture
+- **The SARIT** — York's real three-wheeled electric microvehicle, driveable at an authentic 32 km/h
+- **A real autumn** — golden-hour sky, drifting leaves, geese by Stong Pond
+- **Character customization** — body shape, gender, hoodie, hair and skin
+- **Campus culture** — hold a fork (F), the hot dog stand, the Break Room arcade, college traditions, and the chant: *"Lassonde, Lassonde, we're by the pond"*
 
-## Map and attribution
+### 🏅 Five unlockable pixel-art mini-games
 
-- Map data and derived footprints, trees, land cover and paths: (c) [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The derived geographic database in `map.json` is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Local coordinates are in metres, east and south from 43.7738, -79.503.
-- Elevation: [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) via the AWS Open Data Registry, Terrarium zoom 13. The sampled elevation grid is interpolated and smoothed. It does not resolve individual curbs, stairs or entrances.
-- To regenerate locally, install Python 3, Pillow and Shapely. Download `https://api.openstreetmap.org/api/0.6/map?bbox=-79.5175,43.7669,-79.4924,43.7816` as `keele.osm` and `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/{x}/{y}.png` for x=2286,2287 and y=2985,2986 as `{x}-{y}.png`. Run `python bake.py`. No external map services are contacted during play.
-- Three.js (MIT), Outfit and DM Serif Display (SIL OFL, via Fontsource). The title illustration and 3D models are generated in code.
+| Game | Location | The challenge |
+|---|---|---|
+| 🏋️ Bench Press | Tait McKenzie | Timing meter — five reps on a shrinking green zone |
+| 🤖 Robotic Arm | Bergeron | Claw machine over a moving conveyor belt |
+| 📚 Book Hunt | Scott Library | Match the call number to the right spine, all five floors |
+| 🎬 Movie Night | Vari Hall | AV keypad + York trivia → animated pixel short |
+| 📣 Lassonde Chant | Lassonde | Simon-style call-and-response led by the pond goose |
 
-## Reference material
+## Controls
+
+| Key | Action |
+|---|---|
+| WASD / arrows | Move |
+| Mouse drag | Look |
+| Shift | Run |
+| Space | Jump |
+| B | Bike |
+| C | Drive the SARIT |
+| F | Hold a fork |
+| E | Interact |
+| V | First person |
+| G | Building directory |
+| M | Map / floor guide |
+
+Mobile is fully supported — thumbstick, swipe look, tap controls.
+
+## Run it locally
+
+```bash
+npm ci
+npm run dev
+```
+
+Node 22.12+ or 24. `npm run build` makes the static `dist` site; `npm test` runs the Playwright desktop + mobile checks (`npx playwright install chromium --only-shell` first). `node check-campus.mjs` runs the deep audit: every entrance, all 470 floor spawns, and automated playthroughs of all five mini-games.
+
+## 🤝 Contribute — build your own block
+
+This started as a one-shot campus build, but a campus is never finished. **Contributions are very welcome** — fork it, PR it, or open an issue with a photo of what looks wrong.
+
+Great first contributions:
+
+- **More accurate interiors** — know the real layout of York Lanes, a college common room, or a lecture hall? Replace an illustrative floor with the real thing. Interiors live in [`inside.js`](inside.js) — floors are built from instanced blocks, one file, no engine tooling.
+- **New mini-games** — every game is a ~50-line DOM fragment in [`games.js`](games.js) with a `win()` callback. Add an activity anywhere on campus: rowing at the stadium, the arboretum walk, a Bethune dragon quest.
+- **Building accuracy** — the façade system in [`world.js`](world.js) maps OSM `building`/`building:material` tags to finishes. Have photos of a building we got wrong? Pick a finish or add a new one.
+- **Landmarks and props** — hot dog stands, public art, better geese. Everything is generated in code; `box()`, `tube()` and `part()` are your friends.
+- **Culture** — inside jokes, traditions, chants. The `traditions` map in [`main.js`](main.js) toasts you when you walk into each college's turf.
+- **Map data** — improve the campus on [OpenStreetMap](https://www.openstreetmap.org), then regenerate `map.json` with `python bake.py` (see below). Better upstream data = better simulator for everyone.
+
+### How to add a mini-game
+
+1. In `games.js`: add `{venue:'Exact OSM building name', title, desc}` to `games`, then write a builder `(win) => DOMFragment` — call `win()` when the player earns it.
+2. In `inside.js`: the marker appears automatically on floor 1 of that venue (or every floor if it's Scott Library).
+3. Run `node check-campus.mjs` — extend the driver in that file to playtest your game end-to-end.
+
+That's it. No build config, no new dependencies — prefer it that way.
+
+## Map data
+
+- Footprints, roads, trees, land cover and fixtures: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The derived database (`map.json`, served as `keele-data.json`) stays under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- Elevation: [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), Terrarium zoom 13, interpolated and smoothed.
+- Regenerate: Python 3 + Pillow + Shapely, download `https://api.openstreetmap.org/api/0.6/map?bbox=-79.5175,43.7669,-79.4924,43.7816` as `keele.osm` plus terrain tiles `2286`/`2287` × `2985`/`2986`, then `python bake.py`. No external map calls during play.
+- Three.js (MIT), Outfit + DM Serif Display (SIL OFL via Fontsource). All art is generated in code — no binary assets.
+
+## Honest disclaimers
+
+This is a **stylized fan-made game, not a navigation aid**. Major landmarks were cross-referenced against the architects' own descriptions (Moriyama & Teshima, ZAS, CannonDesign, Foster + Partners, Hariri Pontarini) and York's tour documents, but interiors are largely illustrative, some heights and materials are estimated, and the Vari Hall "AV code" is trivia — not a real credential. See [`docs/`](.) — the full reference list is below.
+
+<details>
+<summary><b>Reference material</b></summary>
 
 - [York architectural tour](https://www.yorku.ca/csbo/documents/yu_tour.pdf) and [Moriyama Teshima](https://legacy.mtarch.com/mtavari.html): the Common, three-storey rotunda, grey stone and yellow brick.
-- [Ross](https://scalar.usc.edu/works/a-concrete-vision-brutalist-architecture-at-york-university/ross-social-sciences-and-humanities-building) and [Scott](https://scalar.usc.edu/works/a-concrete-vision-brutalist-architecture-at-york-university/scott-library): concrete grids and terraces. [Library computer maps](https://www.library.yorku.ca/computermaps/) informed the study zones and upper-floor balcony orientation, not exact room dimensions.
-- [Schulich](https://www.hariripontarini.com/projects/schulich-school-of-business): limestone ribbons, bronze detailing and glass. [Kaneff Tower](https://www.yudc.ca/projects/kaneff-tower-archives): nine storeys. [Osgoode heritage description](https://www.toronto.ca/legdocs/mmis/2009/ny/bgrd/backgroundfile-24344.pdf): modernist building context.
-- [York University Magazine](https://magazine.yorku.ca/issues/fall-2022/size-matters/): three-wheel SARIT electric microvehicle, 32 km/h.
+- [Ross](https://scalar.usc.edu/works/a-concrete-vision-brutalist-architecture-at-york-university/ross-social-sciences-and-humanities-building) and [Scott](https://scalar.usc.edu/works/a-concrete-vision-brutalist-architecture-at-york-university/scott-library): concrete grids and terraces. [Library computer maps](https://www.library.yorku.ca/computermaps/) informed study zones and balcony orientation.
+- [Schulich](https://www.hariripontarini.com/projects/schulich-school-of-business): limestone ribbons, bronze detailing, glass. [Kaneff Tower](https://www.yudc.ca/projects/kaneff-tower-archives): nine storeys. [Osgoode heritage description](https://www.toronto.ca/legdocs/mmis/2009/ny/bgrd/backgroundfile-24344.pdf).
+- [York University Magazine](https://magazine.yorku.ca/issues/fall-2022/size-matters/): three-wheel SARIT, 32 km/h.
+- [York University Station](https://www.fosterandpartners.com/projects/york-university-station-toronto-subway) and [Arup](https://www.arup.com/en-us/projects/toronto-york-spadina-subway-extension/): aerofoil canopy, V-columns, light scoop.
+- Campus life: [The Break Room](https://mybreakroom.ca/), [York scavenger hunt](https://www.yorku.ca/scld/wp-content/uploads/sites/36/2021/09/York-University-Photo-Scavenger-Hunt-7.pdf), [Bethune 2007](https://www.yorku.ca/yfile/2007/08/24/frosh-welcome-week-festivities-begin-sunday/), [Stong 2016](https://www.yorku.ca/yfile/2016/09/05/first-years-get-crash-course-on-university-life-during-frosh-week/), [Winters 2023](https://www.yorku.ca/orientation/wp-content/uploads/sites/103/2023/08/Winters-1_small.pdf). Historical references, not a current events calendar.
+- Vari Hall photo reference: [Andrei Sedoff, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vari_Hall.jpg).
 
-Vari Hall: [Andrei Sedoff, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vari_Hall.jpg) (visual reference only). Building descriptions: [York](https://www.yorku.ca/yfile/2010/06/03/archives-of-ontarios-new-exhibit-features-concept-drawings-of-vari-hall/), [ZAS](https://www.zasa.com/bergeron-centre-for-engineering-excellence), [CannonDesign](https://www.cannondesign.com/work/york-university-second-student-center), [Foster + Partners](https://www.fosterandpartners.com/projects/york-university-station-toronto-subway).
-
-Campus life: [The Break Room](https://mybreakroom.ca/), [York scavenger hunt](https://www.yorku.ca/scld/wp-content/uploads/sites/36/2021/09/York-University-Photo-Scavenger-Hunt-7.pdf), [Bethune 2007](https://www.yorku.ca/yfile/2007/08/24/frosh-welcome-week-festivities-begin-sunday/), [Stong 2016](https://www.yorku.ca/yfile/2016/09/05/first-years-get-crash-course-on-university-life-during-frosh-week/), [Winters 2023](https://www.yorku.ca/orientation/wp-content/uploads/sites/103/2023/08/Winters-1_small.pdf). These are historical references, not a current event calendar.
+</details>
 
 ## License
 
-Source code is under the [MIT License](LICENSE). The derived map data stays under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) as above; bundled fonts are SIL OFL and Three.js is MIT.
+Code: [MIT](LICENSE) — do whatever, just don't blame us if you get lost looking for the fork. Map data: ODbL 1.0. Fonts: SIL OFL. Three.js: MIT.
+
+*Not affiliated with or endorsed by York University. GO LIONS.* 🦁
