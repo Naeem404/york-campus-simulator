@@ -2,6 +2,8 @@
 
 A walkable, driveable, fork-holding 3D recreation of York University's Keele campus, running entirely in your browser. Built from real OpenStreetMap footprints, terrain tiles and architectural references — no game engine, no installs, just Three.js and a lot of school spirit.
 
+> **Why this exists.** Inspired by the [Stanford Simulator](https://stanfordsimulator.com) project and its [community world map](https://stanfordsimulator.com/world/) — the idea that every campus deserves a playable version of itself, built by the people who actually walk it. This repo is York's entry, and more importantly its foundation: the map pipeline, the façade system, the interiors engine and the game framework are all here, waiting for York students to make every building, road and inside joke truer to the real Keele. The goal isn't one person's impression of campus — it's a version the community keeps correcting until it feels like home.
+
 [![Play now](https://img.shields.io/badge/play-york--campus--simulator.vercel.app-be202c?style=for-the-badge)](https://york-campus-simulator.vercel.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2e5761?style=for-the-badge)](LICENSE)
 [![Map data: ODbL](https://img.shields.io/badge/map%20data-ODbL%201.0-31786a?style=for-the-badge)](https://opendatacommons.org/licenses/odbl/1-0/)
