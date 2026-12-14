@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {central,chapel,library,ross,venueNamed} from './world.js'
+import {games,booksFound} from './games.js'
 
 export const rise=4.8
 export const transit=v=>v.kind==='train_station'
@@ -219,9 +220,6 @@ export function buildFloor(v,f){
           block('#aab4b8',0,H-.34,z,1,.24,5.2)
         }
         for(const s of[-1,1]){
-          block('#bcd9e3',s*7.9,1.5,0,.09,2.2,2*D-2)
-          block('#343c44',s*7.9,2.76,0,.15,.5,2*D)
-          for(let z=-D+3.5;z<D;z+=3)block('#343c44',s*7.9,1.42,z,.13,2.5,.15)
           for(let z=-D+9;z<D-5;z+=15){
             block('#d8d4c9',s*4.6,.5,z,2.7,.16,.74);block('#5c666d',s*4.6,.24,z,.5,.34,.58)
             rect(s*4.6,z,2.8,.8,true)
@@ -353,7 +351,7 @@ export function buildFloor(v,f){
       med2.position.y=.045;root.add(med2)
       const light=new T.Mesh(new T.CylinderGeometry(7,7,.12,48),new T.MeshBasicMaterial({color:'#c4eeff'}))
       light.position.y=H-.23;root.add(light)
-      sign('VARI HALL',0,3.4,10,5,0,red)
+      sign('VARI HALL   /   1992',0,3.4,10,5,0,red)
     }
     if(isU){
       const Zc=D*.515
@@ -376,6 +374,7 @@ export function buildFloor(v,f){
         block(oak,0,.46,z,3,.13,.64)
         block('#3f4a55',-1.36,.22,z,.14,.44,.54);block('#3f4a55',1.36,.22,z,.14,.44,.54)
         rect(0,z,3.1,.72,true)
+        if(z+8>D-7)continue
         block('#8a9178',0,.52,z+8,1,1.04,1)
         block('#3e6b42',0,1.24,z+8,.74,.5,.74)
         rect(0,z+8,1.05,1.05,true)
@@ -383,7 +382,62 @@ export function buildFloor(v,f){
       sign('YORK LANES',0,3.38,D-9,6.4,0,red)
       sign('SHOPS   /   FOOD',0,3.3,-D+9,5.4,0,ink)
     }
-    if(lib)sign(`SCOTT   /   ${f}     ${levelName(v,f)}`,0,3.62,D-9,7.7,0,accent)
+    if(lib){
+      sign(`SCOTT   /   ${f}     ${levelName(v,f)}`,0,3.62,D-9,7.7,0,accent)
+      if(f>=4){
+        // Diamond balcony perimeter and paired study stations on the upper floor maps.
+        for(const s of [-1,1])for(const side of [-1,1]){
+          const a=side*s*Math.PI/4
+          block(oak,s*3.15,1,11.8+side*3.15,7.5,.12,.15,a)
+          for(let j=1;j<=5;j++){
+            block(ink,s*j,.49,11.8+side*(6.3-j),.09,.98,.09)
+            rect(s*j,11.8+side*(6.3-j),.67,.67,true)
+          }
+          for(let j=2;j<=4;j++){
+            const x=s*j,z=11.8+side*(7.7-j)
+            block(oak,x,.75,z,1.34,.1,.68,a)
+            block(metal,x,.38,z,.2,.76,.25)
+            block(ink,x,1.09,z,.76,.5,.09,a)
+            rect(x,z,1,1,true)
+          }
+        }
+      }
+    }
+  }
+  const activity=Object.entries(games).find(([,g])=>g.venue===v.name&&(lib||f===1))
+  let marker
+  if(activity){
+    const [key,g]=activity,x=lib?4:0,z=lib?-9:vari?3:D*.515+2.1
+    const title=lib?`Volume ${f} / 5${booksFound().has(f)?'  -  Found':''}`:g.title
+    action(x,z,title,'game',key,3.2)
+    labels.push({text:title,x,z})
+    sign(title,x,2.63,z,3.75,0,'#175444')
+    marker=new T.Mesh(new T.RingGeometry(1.18,1.31,48),new T.MeshBasicMaterial({color:yellow,side:T.DoubleSide}))
+    marker.rotation.x=-Math.PI/2;marker.position.set(x,.095,z);root.add(marker)
+    const prop=(c,a,b,d,w,h,l)=>block(c,x+a,b,z+d,w,h,l)
+    if(key==='bench'){
+      prop(ink,0,.56,0,.55,.18,1.65)
+      prop(metal,0,1.28,-.48,2.3,.08,.08)
+      for(const s of [-1,1]){
+        prop(metal,s*.55,.65,-.48,.08,1.3,.1)
+        prop(ink,s*.93,1.28,-.48,.2,.55,.55)
+        prop(red,0,.26,s*.65,.3,.52,.14)
+      }
+    }else if(key==='robot'){
+      prop(ink,0,.18,0,1.4,.36,1)
+      block(yellow,x-.36,.94,z,.32,1.35,.32,0,0,.38)
+      block(yellow,x+.04,1.6,z,1.52,.28,.32,0,0,.12)
+      for(const s of [-1,1])prop(metal,.72+s*.14,1.44,0,.1,.46,.22)
+    }else{
+      prop(ink,0,.51,0,.65,1.02,.54)
+      prop(oak,0,1.05,0,1.1,.1,.82)
+      if(lib)for(let j=0;j<4;j++)prop([red,ink,glass,yellow][j],0,1.17+j*.13,0,.58,.12,.44)
+      else{
+        prop(ink,0,1.44,0,1,.72,.11)
+        prop(key==='film'?glass:red,0,1.44,.07,.88,.6,.05)
+      }
+    }
+    rect(x,z,1.3,1,true)
   }
   const mesh=new T.InstancedMesh(geo,mat,blocks.length)
   blocks.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.set(c))})
@@ -391,6 +445,7 @@ export function buildFloor(v,f){
   const moving=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color:'#889097'}),steps.length)
   if(steps.length){moving.frustumCulled=false;root.add(moving)}
   function animate(t,dt){
+    if(marker)marker.scale.setScalar(1+.09*Math.sin(3*t))
     for(const d of doors)d.pivot.rotation.y=T.MathUtils.damp(d.pivot.rotation.y,d.open?1.56:0,10,dt)
     steps.forEach(({s,base,j},i)=>{
       const u=((j+s*t*6)%26+26)%26/26

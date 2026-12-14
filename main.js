@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {paint} from './poster.js'
-import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed} from './world.js'
+import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt} from './world.js'
 import {buildFloor,rise,transit,vertical,levelName} from './inside.js'
 import {colors,student} from './player.js'
 import {initAudio,setAudio,audioReady,sfx,setEngine} from './sounds.js'
-import {games,benchPress,robotArm,findBook,filmNight,lassondeChant} from './games.js'
+import {games,benchPress,robotArm,findBook,filmNight,lassondeChant,booksFound} from './games.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -18,7 +18,9 @@ const paths={
   fork:'M6 2v7q0 4 6 4t6-4V2m-6 0v20',
   jump:'M12 19V3m-7 7 7-7 7 7M5 21h14',
   muted:'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m-5 0 5-5',
-  volume:'M3 9h4l6-5v16l-6-5H3Zm14-1q4 4 0 8m3-11q6 7 0 14'
+  volume:'M3 9h4l6-5v16l-6-5H3Zm14-1q4 4 0 8m3-11q6 7 0 14',
+  door:'M21 3h-9v18h9M2 12h11m-4-4-4 4 4 4',
+  layers:'M12 3l9 4.5-9 4.5-9-4.5Zm-9 6 9 4.5 9-4.5'
 }
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
@@ -28,7 +30,7 @@ $('sound').onclick=async()=>{
   await setAudio(next)
   $('sound').innerHTML=icon(audioReady()?'volume':'muted')
   $('sound').ariaLabel=audioReady()?'Mute sound':'Enable sound'
-  if(audioReady())sfx.ding()
+  if(audioReady()){sfx.ding();setEngine(driving?'car':riding?'bike':null)}
 }
 for(let i=0;i<21;i++){
   const leaf=document.querySelector('.maple').cloneNode(true)
@@ -38,6 +40,8 @@ for(let i=0;i<21;i++){
 const dialog=document.querySelector('dialog'),panel=$('panel'),world=$('world')
 const playText='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-3 3-1l13 8q2 1 0 2L8 21q-3 2-3-1Z"/></svg>Play'
 const style=JSON.parse(localStorage.getItem('york-style')||'null')||Object.fromEntries(Object.entries(colors).map(([key,v])=>[key,v[0]]))
+if(!colors.Body.includes(style.Body))style.Body=style.Body==='Petite'?'Slim':'Average'
+style.Gender??='Neutral'
 const visited=new Set(JSON.parse(localStorage.getItem('york-trail')||'[]'))
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.07,800)
 let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false
@@ -84,13 +88,13 @@ function modal(html){
 }
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{clearTimeout(arcadeTimer);panel.innerHTML=''}
-const bodyLabels={Classic:'You can hold a fork at any size.',Broad:'Tall and varsity-proud.',Petite:'Compact like a Lassonde prototype.'}
+function badges(){
+  return `<h3>Campus badges &middot; ${unlocks.size} / 5</h3>`+Object.entries(games).map(([key,g])=>`<div class="badge ${unlocks.has(key)?'earned':''}">${unlocks.has(key)?'&#9733;':'&#9734;'} ${g.title}${key==='book'?` (${booksFound().size}/5)`:''}<small>${g.venue}</small></div>`).join('')
+}
 function customize(){
   modal(`<h2>Your character</h2><canvas id="avatar" width="660" height="316"></canvas>`+
-    `<p class="caption" id="buildLabel">${style.Body||'Classic'} — ${bodyLabels[style.Body||'Classic']}</p>`+
-    `Body<div class="row">${colors.Body.map(c=>`<button aria-label="Body ${c}" data-key="Body" data-color="${c}" style="background:#132b3d;color:#fffaf0;width:auto;padding:0 12px;font-size:12px" class="${c===(style.Body||'Classic')?'selected':''}">${c}</button>`).join('')}</div>`+
-    Object.entries(colors).filter(([k])=>k!=='Body').map(([key,palette])=>`${key}<div class="row">${palette.map(c=>`<button aria-label="${key} ${c}" data-key="${key}" data-color="${c}" style="background:${c}" class="${c===style[key]?'selected':''}"></button>`).join('')}</div>`).join('')+
-    '<button class="primary" id="done">Done</button>')
+    Object.entries(colors).map(([key,palette])=>`${key}<div class="row">${palette.map(c=>`<button aria-label="${key} ${c}" data-key="${key}" data-color="${c}" ${c.startsWith('#')?`style="background:${c}"`:''} class="${c===style[key]?'selected':''}">${c.startsWith('#')?'':c}</button>`).join('')}</div>`).join('')+
+    '<button class="primary" id="done">Done</button>'+badges())
   $('done').onclick=()=>dialog.close()
   const preview=new T.Scene(),cam=new T.PerspectiveCamera(34,660/316,.1,20)
   cam.position.set(1,1.42,-3.35);cam.lookAt(0,.94,0)
@@ -112,7 +116,7 @@ $('settings').onclick=()=>{
   modal(`<h2>Settings</h2>
     <label>Time of day<select id="day"><option>Afternoon</option><option>Golden hour</option></select></label>
     <label>Graphics<select id="quality"><option>Low</option><option>Medium</option><option>High</option></select></label>
-    <p>Move with WASD or arrows. Drag to look. Shift runs, Space jumps, B toggles your bike and F holds a fork. M opens the map. Use E at a stop.</p>
+    <p>Move with WASD or arrows. Drag to look. Shift runs, Space jumps, B toggles your bike, C drives the SARIT and F holds a fork. M opens the map, G lists buildings. Use E at a stop or door.</p>
     <p>On touchscreens, move with the left stick, swipe to look and tap the action buttons. Tap the minimap to travel.</p>
     <button id="edit">Customize character</button>${playing?'<button id="home">Return to title</button>':''}<button id="save" class="primary">Done</button>
     <p><small>Elevation: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Mapzen Terrain Tiles</a>. Map: &copy; OpenStreetMap contributors. <a href="/keele-data.json" download>Download map data (ODbL 1.0)</a>.</small></p>`)
@@ -129,13 +133,13 @@ function travel(index){
   clearInterior()
   const [,x,z,angle]=sites[index]
   setEngine(null);if(driving){driving=false;$('car').classList.remove('on')}
-  p.set(x,elevation(x,z),z);yaw=angle;pitch=.085;velocity=jump=0;player.rotation.y=-angle
+  p.set(x,elevation(x,z),z);yaw=angle;pitch=index===3?.04:index>=4&&index<=7?-.055:.085;velocity=jump=0;player.rotation.y=-angle
   dialog.close();locate();message('')
 }
 function map(){
   if(room)return floorGuide()
   modal(`<h2>Campus map</h2><canvas id="atlas" width="800" height="460"></canvas>
-    <p>Fast travel to a stop. Try each activity to collect all nine stamps.</p><div class="destinations">${sites.map(([name],i)=>`<button>${visited.has(i)?'&#10003; ':''}${i+1}. ${name}</button>`).join('')}</div>`)
+    <p>Fast travel to a stop. Try each activity to collect all nine stamps.</p><div class="destinations">${sites.map(([name],i)=>`<button>${visited.has(i)?'&#10003; ':''}${i+1}. ${name}</button>`).join('')}</div>${badges()}`)
   const c=$('atlas').getContext('2d')
   const scale=Math.min(1,370/Math.max(370,Math.abs(p.x)),210/Math.max(210,Math.abs(p.z-124)))
   c.translate(400,230);c.scale(scale,scale);c.translate(0,-124)
@@ -155,11 +159,11 @@ const traditions={
   'Winters College':'Winters • Nuit Blanche is the college’s own art crawl.',
   'McLaughlin College':'Mac × Winters • A frosh lip sync battle!'
 }
-const destinations=[[-20,77],[7,9],[56,16],[224,2],[302,47],[-27,233],[-117,302],[-286,210],[-335,276]]
+const destinations=[[-30,79],[7,9],[56,16],[224,2],[302,47],[-27,233],[-117,302],[-286,210],[-335,276]]
 function locate(){
   if(venue){
     $('place').textContent=venue.name
-    $('levels').textContent=roof?'Rooftop':`${floor} / ${venue.floors}  •  ${levelName(venue,floor)}`
+    $('levels').innerHTML=icon('layers')+(roof?'Rooftop':`${floor} / ${venue.floors} &nbsp;•&nbsp; ${levelName(venue,floor)}`)
     $('interact').hidden=true
     return
   }
@@ -172,7 +176,7 @@ function locate(){
   const college=colleges.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<57)?.[0]
   if(college!==lastCollege&&traditions[college])message(traditions[college])
   lastCollege=college
-  $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<42?sites[nearest][0]:college||'Keele Campus'
+  $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<14?sites[nearest][0]:streetAt(p.x,p.z)||college||(dist<42?sites[nearest][0]:'Keele Campus')
   $('progress').textContent=`Fall trail  ${visited.size} / ${sites.length}${unlocks.size?`   •   Collectibles ${unlocks.size} / ${Object.keys(games).length}`:''}`
   $('interact').hidden=dist>13
   $('interact').textContent=sites[nearest][4]+(matchMedia('(pointer:coarse)').matches?'':'  [E]')
@@ -229,7 +233,7 @@ function playGame(key){
     panel.append(badge)
     message(`Unlocked: ${g.title}!`)
     if(unlocks.size===Object.keys(games).length)message('All collectibles unlocked — full Keele legend.')
-  }))
+  },floor))
 }
 function clearInterior(){
   pause()
@@ -261,21 +265,11 @@ function enter(v,f=1){
   document.body.classList.add('indoors')
   $('hint').hidden=$('ride').hidden=$('car').hidden=$('progress').hidden=true
   $('levels').hidden=$('exit').hidden=false
+  $('exit').innerHTML=icon('door')+(roof?'Leave rooftop':transit(v)?'Exit station':'Exit building')
   if(roof){
     spawn(-97,ross.roofHeight,114,1.38)
   }else{
     room=buildFloor(v,f);inside.add(room.root,player)
-    const gameAt={// venue name -> {floor:[game,x,z]}
-      'Tait McKenzie Centre':{1:['bench',0,-9]},
-      'Bergeron Centre for Engineering Excellence':{1:['robot',0,-9]},
-      'Scott Library':{3:['book',0,-9]},
-      'Vari Hall':{1:['film',0,-9]},
-      'Lassonde Building':{1:['chant',0,-9]}
-    }[v.name]
-    if(gameAt&&gameAt[f]){
-      const [g,x,z]=gameAt[f]
-      room.actions.push({x,z,text:games[g].title+(unlocks.has(g)?' ★':''),kind:'game',data:g,radius:4.5})
-    }
     spawn(0,0,room.D-4,0)
   }
   setEngine(null)
@@ -320,13 +314,15 @@ function floorGuide(){
     ${links.length?'<h3>Connecting halls</h3>':''}${links.map(a=>`<button class="linkDoor">${a.text}</button>`).join('')}
     <button id="returnOutside">Exit to campus</button>`)
   if(room)drawPlan($('plan').getContext('2d'),true)
-  panel.querySelectorAll('.levelGrid button').forEach((b,i)=>b.onclick=()=>enter(venue,levels[i]))
+  panel.querySelectorAll('.levelGrid button').forEach((b,i)=>b.onclick=()=>{sfx.ding();enter(venue,levels[i])})
   panel.querySelectorAll('.linkDoor').forEach((b,i)=>b.onclick=()=>enter(links[i].data.data))
   $('returnOutside').onclick=()=>outside(venue)
 }
 function directory(){
-  const pinned=[library,ross,chapel,central,venueNamed('Vari Hall'),venueNamed('York Lanes'),venueNamed('York University'),venueNamed('Pioneer Village')]
-  const list=[...pinned,...venues.filter(v=>!pinned.includes(v)).sort((a,b)=>a.name.localeCompare(b.name))]
+  const pinned=[library,ross,chapel,central,venueNamed('Vari Hall'),venueNamed('York Lanes'),venueNamed('York University'),venueNamed('Pioneer Village')].filter(Boolean)
+  const seen=new Set(pinned.map(v=>v.name))
+  const rest=venues.filter(v=>!pinned.includes(v)&&!seen.has(v.name)&&seen.add(v.name)).sort((a,b)=>a.name.localeCompare(b.name))
+  const list=[...pinned,...rest]
   modal(`<h2>Explore Keele</h2><p class="caption">Enter a building or travel to its door. Interiors are approximate, not official floor plans.</p>
     <input id="query" placeholder="Search buildings and stations" aria-label="Search buildings" type="search"><div id="results"></div>`)
   function filter(){
@@ -441,7 +437,7 @@ $('car').onclick=()=>{
   $('car').classList.toggle('on',driving=!driving)
   if(driving&&riding){riding=false;$('ride').classList.remove('on')}
   setEngine(driving?'car':riding?'bike':null)
-  if(driving){sfx.ding();message('SARIT shuttle engaged. It is, after all, autonomous — you just sit in it.')}
+  if(driving){sfx.ding();message('SARIT electric drive  ·  32 km/h  ·  C to park')}
 }
 $('fork').onclick=()=>{$('fork').classList.toggle('on',holding=!holding)}
 $('jump').onclick=()=>{if(jump===0)velocity=5.8}
@@ -473,7 +469,7 @@ stick.onlostpointercapture=pause
 function move(dt){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joy.x,z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+joy.y
-  const speed=(driving?12.5:riding?11:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
+  const speed=driving?32/3.6:(riding?7:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
   const step=dt*speed/Math.max(1,Math.hypot(x,z))
   const dx=step*(x*Math.cos(yaw)-z*Math.sin(yaw)),dz=step*(x*Math.sin(yaw)+z*Math.cos(yaw))
   const oldX=p.x,oldZ=p.z

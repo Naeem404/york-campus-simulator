@@ -18,20 +18,34 @@ metadata=[]
 campus=Polygon(ways['15396822']).buffer(10)
 entries=[xy(n) for n in root.findall('node') if tags(n).get('entrance') in ('main','yes')]
 ground=[]
-def add(t,p):
+fixtures=[]
+for n in root.findall('node'):
+    t=tags(n)
+    kind=t.get('highway') or t.get('amenity')
+    if kind in ('street_lamp','bench','bicycle_parking','waste_basket','bus_stop','recycling') and not t.get('indoor') and not t.get('level'):
+        fixtures.append([kind,*xy(n)])
+parts=[]
+def add(t,p,holes=()):
     if len(p)<2 or t.get('indoor') or t.get('tunnel')=='yes' or t.get('location')=='underground': return
     name=t.get('name','')
     if p[0]==p[-1] and len(p)>3:
-        poly=Polygon(p).simplify(.38)
+        poly=Polygon(p,holes).simplify(.14)
         if poly.area<3 or not (-1200<poly.centroid.x<875 and -900<poly.centroid.y<770):return
         pts=list(poly.exterior.coords)[:-1]
+        if 'building:part' in t or t.get('building')=='roof':
+            canopy=t.get('building')=='roof' or t.get('building:part')=='roof'
+            if canopy or 'height' in t or 'building:levels' in t:
+                top=float(t.get('height',float(t.get('building:levels',1))*3.6))
+                parts.append([pts,top,top-.32 if canopy else float(t.get('building:min_level',0))*3.6,t.get('building:material',''),canopy])
+            return
         if 'building' in t:
             h=re.search(r'[\d.]+',t.get('height',''))
-            h=float(h[0]) if h else float(t.get('building:levels','3') or 3)*3.8+1
-            if t['building']=='roof': return
+            default={'garage':1,'detached':2,'semidetached_house':2,'terrace':2,'house':2,'barn':1}.get(t['building'],3)
+            h=float(h[0]) if h else float(t.get('building:levels',default))*3.8+1
+            if t['building']=='garage' and 'height' not in t:h=3
             floors=max(1,round(float(t.get('building:levels',h/3.8))))
-            floors={'Ross Building':10,'Scott Library':5,'Bergeron Centre for Engineering Excellence':5,'Second Student Centre':4,'Kaneff Tower':12,'York University':1}.get(name,floors)
-            buildings.append([name,round(h,1),pts])
+            floors={'Ross Building':9,'Scott Library':5,'Bergeron Centre for Engineering Excellence':5,'Second Student Centre':4,'Kaneff Tower':9,'York University':1,'Pioneer Village':3,'Vari Hall':3}.get(name,floors)
+            buildings.append([name,round(h,1),pts,t['building'],t.get('building:material',''),floors,[list(r.coords)[:-1] for r in poly.interiors]])
             metadata.append((poly.buffer(0),t['building'],floors))
             if any(i in name for i in ['Vari Hall','Student Centre','Osgoode','Schulich','Bergeron','York University','Ross Building','York Lanes','College']):
                 print(name,poly.bounds, h)
@@ -47,8 +61,18 @@ def add(t,p):
     road=t.get('highway')
     if road and road not in ['construction','proposed','elevator','corridor','platform']:
         path=road in ['footway','steps','path','pedestrian','cycleway']
-        width={'service':5,'footway':2.7,'path':2,'pedestrian':6,'steps':3,'cycleway':3}.get(road,8)
-        ground.append(['path' if path else 'road',width,list(LineString(p).simplify(.3).coords)])
+        one=t.get('oneway') in ('yes','1','-1')
+        lanes=int(t['lanes']) if t.get('lanes','').isdigit() else (1 if one or road=='service' else 2)
+        width={'service':3.7 if t.get('service')=='parking_aisle' else 5,'footway':2.7,'path':2,'pedestrian':6,'steps':3,'cycleway':3}.get(road,lanes*3.3+1)
+        if re.fullmatch(r'\d+(\.\d+)?',t.get('width','')):width=float(t['width'])
+        ground.append(['path' if path else 'road',width,list(LineString(p).simplify(.1).coords),road,lanes,one,t.get('name',''),t.get('surface','')])
+        if not path:
+            for i,pt in enumerate(p):
+                if pt in crossings:
+                    a,b=p[max(0,i-1)],p[min(i+1,len(p)-1)]
+                    fixtures.append(['crossing',*pt,math.atan2(b[1]-a[1],b[0]-a[0]),width])
+                    crossings.remove(pt)
+crossings={xy(n) for n in root.findall('node') if tags(n).get('highway')=='crossing' and tags(n).get('crossing')!='unmarked'}
 for w in root.findall('way'):add(tags(w),ways[w.get('id')])
 for r in root.findall('relation'):
     t=tags(r)
@@ -56,9 +80,11 @@ for r in root.findall('relation'):
     lines=[ways[m.get('ref')] for m in r.findall('member') if m.get('role')=='outer' and m.get('ref') in ways]
     if not lines: continue
     line=linemerge(lines)
-    for l in getattr(line,'geoms',[line]):add(t,list(l.coords))
+    holes=[ways[m.get('ref')] for m in r.findall('member') if m.get('role')=='inner' and m.get('ref') in ways]
+    for l in getattr(line,'geoms',[line]):
+        add(t,list(l.coords),[h for h in holes if len(h)>3 and Polygon(l).contains(Point(h[0]))] if 'building' in t else [])
 directory=[]
-obstacles=[p for p,_,_ in metadata]+[Polygon(p).buffer(0) for k,_,p in ground if k=='water']
+obstacles=[p for p,_,_ in metadata]+[Polygon(p).buffer(0) for k,_,p,*_ in ground if k=='water']
 for index,(poly,kind,floors) in enumerate(metadata):
     name=buildings[index][0]
     if kind in ('garage','detached','semidetached_house','terrace') or not campus.intersects(poly) or poly.is_empty:continue
@@ -102,6 +128,11 @@ for z in range(-940,821,20):
         a,b,c=tiles.getpixel((u,v))
         dem.append(round(a*256+b+c/256-32768,1))
 print(len(buildings),len(ground),min(dem),max(dem))
-data=json.dumps(dict(buildings=buildings,ground=ground,trees=trees,dem=dem,directory=directory),separators=(',',':'))
+for part in parts:
+    shape=Polygon(part[0]).buffer(0)
+    matches=[(shape.intersection(poly).area,i) for i,(poly,_,_) in enumerate(metadata) if poly.intersects(shape)]
+    area,index=max(matches,default=(0,-1))
+    part.append(index if area>shape.area*.5 else -1)
+data=json.dumps(dict(buildings=buildings,ground=ground,trees=trees,dem=dem,directory=directory,fixtures=fixtures,parts=parts),separators=(',',':'))
 Path('map.json').write_text(data)
 Path('public/keele-data.json').write_text(data)
