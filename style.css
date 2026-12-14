@@ -12,7 +12,9 @@ button:focus-visible,.menu a:focus-visible{outline:2.5px solid var(--red);outlin
 button:hover,.menu a:hover{transform:translateY(-2px);filter:brightness(1.05)}
 button:active,.menu a:active{transform:translateY(2px)}
 button:disabled{cursor:wait}
-button svg,.location svg{width:22px;height:22px;display:block}
+button svg,.location svg,.menu a svg{width:22px;height:22px;display:block;flex:none}
+.menu a{text-decoration:none}
+.menu a svg{color:#e94f37}
 #top,footer{position:absolute;left:3%;right:3%;display:flex;align-items:center;gap:12px;pointer-events:none}
 #top{top:max(24px,env(safe-area-inset-top))}
 #top button,#close,#actions button{width:48px;padding:0}
