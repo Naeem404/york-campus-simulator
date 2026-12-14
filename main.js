@@ -20,6 +20,7 @@ const paths={
   muted:'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m-5 0 5-5',
   volume:'M3 9h4l6-5v16l-6-5H3Zm14-1q4 4 0 8m3-11q6 7 0 14',
   door:'M21 3h-9v18h9M2 12h11m-4-4-4 4 4 4',
+  heart:'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z',
   layers:'M12 3l9 4.5-9 4.5-9-4.5Zm-9 6 9 4.5 9-4.5'
 }
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`

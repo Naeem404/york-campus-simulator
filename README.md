@@ -5,6 +5,7 @@ A walkable, driveable, fork-holding 3D recreation of York University's Keele cam
 [![Play now](https://img.shields.io/badge/play-york--campus--simulator.vercel.app-be202c?style=for-the-badge)](https://york-campus-simulator.vercel.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2e5761?style=for-the-badge)](LICENSE)
 [![Map data: ODbL](https://img.shields.io/badge/map%20data-ODbL%201.0-31786a?style=for-the-badge)](https://opendatacommons.org/licenses/odbl/1-0/)
+[![Support this project](https://img.shields.io/badge/support-this%20project-e94f37?style=for-the-badge)](https://buy.stripe.com/14A3coaun3pZapeeTDeME00)
 
 **👉 [Play the simulator](https://york-campus-simulator.vercel.app)**
 
@@ -101,6 +102,10 @@ This is a **stylized fan-made game, not a navigation aid**. Major landmarks were
 - Vari Hall photo reference: [Andrei Sedoff, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vari_Hall.jpg).
 
 </details>
+
+## Support
+
+Free to play, built for fun. If the sim made your day, you can [support the project](https://buy.stripe.com/14A3coaun3pZapeeTDeME00) — every coffee keeps a fork held high.
 
 ## License
 
