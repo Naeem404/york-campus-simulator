@@ -3,6 +3,8 @@ import {paint} from './poster.js'
 import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed} from './world.js'
 import {buildFloor,rise,transit,vertical,levelName} from './inside.js'
 import {colors,student} from './player.js'
+import {initAudio,setAudio,audioReady,sfx,setEngine} from './sounds.js'
+import {games,benchPress,robotArm,findBook,filmNight,lassondeChant} from './games.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -12,6 +14,7 @@ const paths={
   pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   gear:'M9 4l1-2h4l1 2 2 1 2-.3 2 3.4-1.4 2v3.8l1.4 2-2 3.4-2-.3-2 1-1 2h-4l-1-2-2-1-2 .3-2-3.4 1.4-2v-3.8L3 8.1l2-3.4L7 5ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   bike:'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l5-9 4 9H5m5-9h6l3 9M7 5h4m3-1h3',
+  car:'M4 14l1.5-4.5A2 2 0 0 1 7.4 8h9.2a2 2 0 0 1 1.9 1.5L20 14m-16 0h16a1 1 0 0 1 1 1v3h-2.5m-13.5 0H3v-3a1 1 0 0 1 1-1Zm4.5 4a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0Zm12 0a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0Z',
   fork:'M6 2v7q0 4 6 4t6-4V2m-6 0v20',
   jump:'M12 19V3m-7 7 7-7 7 7M5 21h14',
   muted:'M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m-5 0 5-5',
@@ -20,19 +23,12 @@ const paths={
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 $('sound').innerHTML=icon('muted')
-let audio
 $('sound').onclick=async()=>{
-  if(!audio){
-    audio=new AudioContext()
-    const buffer=audio.createBuffer(1,audio.sampleRate*6,audio.sampleRate),samples=buffer.getChannelData(0)
-    for(let i=0;i<samples.length;i++)samples[i]=(Math.random()-.5)*(.1+.04*Math.sin(i/samples.length*Math.PI*2))
-    const wind=audio.createBufferSource(),filter=audio.createBiquadFilter()
-    filter.frequency.value=670;wind.buffer=buffer;wind.loop=true;wind.connect(filter).connect(audio.destination);wind.start()
-  }else if(audio.state==='running')await audio.suspend()
-  else await audio.resume()
-  const on=audio.state==='running'
-  $('sound').innerHTML=icon(on?'volume':'muted')
-  $('sound').ariaLabel=on?'Mute sound':'Enable sound'
+  const next=!audioReady()
+  await setAudio(next)
+  $('sound').innerHTML=icon(audioReady()?'volume':'muted')
+  $('sound').ariaLabel=audioReady()?'Mute sound':'Enable sound'
+  if(audioReady())sfx.ding()
 }
 for(let i=0;i<21;i++){
   const leaf=document.querySelector('.maple').cloneNode(true)
@@ -44,8 +40,9 @@ const playText='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-3 3
 const style=JSON.parse(localStorage.getItem('york-style')||'null')||Object.fromEntries(Object.entries(colors).map(([key,v])=>[key,v[0]]))
 const visited=new Set(JSON.parse(localStorage.getItem('york-trail')||'[]'))
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.07,800)
-let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1
-let yaw=0,pitch=.14,phase=0,jump=0,velocity=0,t=0,nearest=-1,dist=0,boost=0
+let renderer,updateWorld,playing=false,player=student(style),riding=false,holding=false,night=false,quality=1,driving=false
+const unlocks=new Set(JSON.parse(localStorage.getItem('york-unlocks')||'[]'))
+let yaw=0,pitch=.14,phase=0,jump=0,velocity=0,t=0,nearest=-1,dist=0,boost=0,lastStep=0
 let toastTimer,arcadeTimer,resizeTimer
 const p=new T.Vector3(),keys=new Set(),joy={x:0,y:0}
 const inside=new T.Scene()
@@ -87,9 +84,12 @@ function modal(html){
 }
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{clearTimeout(arcadeTimer);panel.innerHTML=''}
+const bodyLabels={Classic:'You can hold a fork at any size.',Broad:'Tall and varsity-proud.',Petite:'Compact like a Lassonde prototype.'}
 function customize(){
   modal(`<h2>Your character</h2><canvas id="avatar" width="660" height="316"></canvas>`+
-    Object.entries(colors).map(([key,palette])=>`${key}<div class="row">${palette.map(c=>`<button aria-label="${key} ${c}" data-key="${key}" data-color="${c}" style="background:${c}" class="${c===style[key]?'selected':''}"></button>`).join('')}</div>`).join('')+
+    `<p class="caption" id="buildLabel">${style.Body||'Classic'} — ${bodyLabels[style.Body||'Classic']}</p>`+
+    `Body<div class="row">${colors.Body.map(c=>`<button aria-label="Body ${c}" data-key="Body" data-color="${c}" style="background:#132b3d;color:#fffaf0;width:auto;padding:0 12px;font-size:12px" class="${c===(style.Body||'Classic')?'selected':''}">${c}</button>`).join('')}</div>`+
+    Object.entries(colors).filter(([k])=>k!=='Body').map(([key,palette])=>`${key}<div class="row">${palette.map(c=>`<button aria-label="${key} ${c}" data-key="${key}" data-color="${c}" style="background:${c}" class="${c===style[key]?'selected':''}"></button>`).join('')}</div>`).join('')+
     '<button class="primary" id="done">Done</button>')
   $('done').onclick=()=>dialog.close()
   const preview=new T.Scene(),cam=new T.PerspectiveCamera(34,660/316,.1,20)
@@ -128,6 +128,7 @@ $('settings').onclick=()=>{
 function travel(index){
   clearInterior()
   const [,x,z,angle]=sites[index]
+  setEngine(null);if(driving){driving=false;$('car').classList.remove('on')}
   p.set(x,elevation(x,z),z);yaw=angle;pitch=.085;velocity=jump=0;player.rotation.y=-angle
   dialog.close();locate();message('')
 }
@@ -172,7 +173,7 @@ function locate(){
   if(college!==lastCollege&&traditions[college])message(traditions[college])
   lastCollege=college
   $('place').textContent=focus?.kind==='outside'?focus.data.name:dist<42?sites[nearest][0]:college||'Keele Campus'
-  $('progress').textContent=`Fall trail  ${visited.size} / ${sites.length}`
+  $('progress').textContent=`Fall trail  ${visited.size} / ${sites.length}${unlocks.size?`   •   Collectibles ${unlocks.size} / ${Object.keys(games).length}`:''}`
   $('interact').hidden=dist>13
   $('interact').textContent=sites[nearest][4]+(matchMedia('(pointer:coarse)').matches?'':'  [E]')
 }
@@ -216,13 +217,27 @@ function interact(){
   stamp(i)
 }
 $('interact').onclick=interact
+const gameBuilders={bench:benchPress,robot:robotArm,book:findBook,film:filmNight,chant:lassondeChant}
+function playGame(key){
+  const g=games[key]
+  modal(`<h2>${g.title}</h2><p class="caption">${g.venue} · Campus collectible ${unlocks.has(key)?'· already unlocked':''}</p><p>${g.desc}</p>`)
+  panel.append(gameBuilders[key](()=>{
+    unlocks.add(key);localStorage.setItem('york-unlocks',JSON.stringify([...unlocks]))
+    locate()
+    const badge=document.createElement('p');badge.className='caption'
+    badge.innerHTML=`★ ${g.title} unlocked — ${unlocks.size} of ${Object.keys(games).length} collectibles`
+    panel.append(badge)
+    message(`Unlocked: ${g.title}!`)
+    if(unlocks.size===Object.keys(games).length)message('All collectibles unlocked — full Keele legend.')
+  }))
+}
 function clearInterior(){
   pause()
   room?.dispose();ride?.preview?.dispose()
   room=ride=venue=focus=null;roof=false;floor=1
   scene.add(player)
   for(const el of ['journey','levels','exit','entry'])$(el).hidden=true
-  $('ride').hidden=$('progress').hidden=false
+  $('ride').hidden=$('car').hidden=$('progress').hidden=false
   document.body.classList.remove('indoors')
   for(const e of entrances)if(e.door)e.door.rotation.y=0
 }
@@ -242,15 +257,28 @@ function enter(v,f=1){
   clearInterior()
   venue=v;floor=f;roof=f==='roof'
   if(riding)$('ride').click()
+  if(driving){driving=false;$('car').classList.remove('on');$('car').hidden=true}
   document.body.classList.add('indoors')
-  $('hint').hidden=$('ride').hidden=$('progress').hidden=true
+  $('hint').hidden=$('ride').hidden=$('car').hidden=$('progress').hidden=true
   $('levels').hidden=$('exit').hidden=false
   if(roof){
     spawn(-97,ross.roofHeight,114,1.38)
   }else{
     room=buildFloor(v,f);inside.add(room.root,player)
+    const gameAt={// venue name -> {floor:[game,x,z]}
+      'Tait McKenzie Centre':{1:['bench',0,-9]},
+      'Bergeron Centre for Engineering Excellence':{1:['robot',0,-9]},
+      'Scott Library':{3:['book',0,-9]},
+      'Vari Hall':{1:['film',0,-9]},
+      'Lassonde Building':{1:['chant',0,-9]}
+    }[v.name]
+    if(gameAt&&gameAt[f]){
+      const [g,x,z]=gameAt[f]
+      room.actions.push({x,z,text:games[g].title+(unlocks.has(g)?' ★':''),kind:'game',data:g,radius:4.5})
+    }
     spawn(0,0,room.D-4,0)
   }
+  setEngine(null)
 }
 function drawPlan(c,full){
   const w=c.canvas.width,h=c.canvas.height
@@ -352,6 +380,8 @@ function useAction(){
   const {kind,data}=focus
   if(kind==='lift')return floorGuide()
   if(kind==='arcade')return arcade()
+  if(kind==='game')return playGame(data)
+  if(kind==='door'||kind==='outside'||kind==='step'||kind==='train')sfx[kind==='train'?'train':kind==='step'?'slide':'door']()
   if(kind==='door'&&data.kind==='room'){
     if(data.open&&Math.hypot(p.x-data.x,p.z-data.z)<.6)return message('Step away from the door first.')
     data.open=!data.open;nearestAction();return
@@ -401,7 +431,18 @@ function collision(x,z,pad,cam){
   }
   return blocked(x,z,pad,cam)
 }
-$('ride').onclick=()=>{$('ride').classList.toggle('on',riding=!riding)}
+$('ride').onclick=()=>{
+  $('ride').classList.toggle('on',riding=!riding)
+  if(riding&&driving){driving=false;$('car').classList.remove('on')}
+  setEngine(riding?'bike':driving?'car':null)
+}
+$('car').onclick=()=>{
+  if(room||roof)return message('SARIT only runs outdoors.')
+  $('car').classList.toggle('on',driving=!driving)
+  if(driving&&riding){riding=false;$('ride').classList.remove('on')}
+  setEngine(driving?'car':riding?'bike':null)
+  if(driving){sfx.ding();message('SARIT shuttle engaged. It is, after all, autonomous — you just sit in it.')}
+}
 $('fork').onclick=()=>{$('fork').classList.toggle('on',holding=!holding)}
 $('jump').onclick=()=>{if(jump===0)velocity=5.8}
 window.onkeydown=e=>{
@@ -409,7 +450,7 @@ window.onkeydown=e=>{
   e.preventDefault();keys.add(e.code)
   if(e.repeat)return
   if(e.code==='KeyE')return useAction()
-  const id={Space:'jump',KeyB:'ride',KeyV:'view',KeyF:'fork',KeyM:'mapOpen',KeyG:'directory',Escape:'settings'}[e.code]
+  const id={Space:'jump',KeyB:'ride',KeyC:'car',KeyV:'view',KeyF:'fork',KeyM:'mapOpen',KeyG:'directory',Escape:'settings'}[e.code]
   if(id&&!$(id).hidden)$(id).click()
 }
 window.onkeyup=e=>keys.delete(e.code)
@@ -432,23 +473,29 @@ stick.onlostpointercapture=pause
 function move(dt){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+joy.x,z=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')+joy.y
-  const speed=(riding?11:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
+  const speed=(driving?12.5:riding?11:down('ShiftLeft','ShiftRight')?6:3.6)*(boost>t?1.6:1)
   const step=dt*speed/Math.max(1,Math.hypot(x,z))
   const dx=step*(x*Math.cos(yaw)-z*Math.sin(yaw)),dz=step*(x*Math.sin(yaw)+z*Math.cos(yaw))
   const oldX=p.x,oldZ=p.z
   if(ride)advanceRide(dt)
   else{
-    if(!collision(p.x+dx,p.z))p.x+=dx
-    if(!collision(p.x,p.z+dz))p.z+=dz
+    const pad=driving?.68:.36
+    if(!collision(p.x+dx,p.z,pad))p.x+=dx
+    if(!collision(p.x,p.z+dz,pad))p.z+=dz
   }
   const d=Math.hypot(p.x-oldX,p.z-oldZ)
-  if(d>.0001){player.rotation.y=Math.atan2(-dx,-dz);phase+=d*(riding?1.5:4)}
+  if(d>.0001){player.rotation.y=Math.atan2(-dx,-dz);phase+=d*(riding||driving?1.5:4)}
   velocity-=dt*16;jump=Math.max(0,jump+dt*velocity)
   if(!jump)velocity=0
   if(!room)p.y=roof?ross.roofHeight:elevation(p.x,p.z)
   else if(!ride)p.y=0
   player.position.copy(p);player.position.y+=jump
-  player.pose(phase,d>.0001,riding,holding,jump)
+  player.pose(phase,d>.0001,riding,holding,jump,driving)
+  const stepMark=Math.floor(phase/Math.PI)
+  if(stepMark!==lastStep){
+    lastStep=stepMark
+    if(d>.0001&&!riding&&!driving&&audioReady())sfx.step()
+  }
   const pov=firstPerson||ride?.kind==='step'
   const target=new T.Vector3(p.x,p.y+(pov?1.62:1.35)+jump*.7,p.z)
   const back=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))

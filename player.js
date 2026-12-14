@@ -2,21 +2,24 @@ import * as T from 'three'
 import {box,tube,part} from './world.js'
 
 export const colors={
+  Body:['Classic','Broad','Petite'],
   Hoodie:['#be202c','#213956','#f2e6cb','#31786a','#e79724','#79486d'],
-  Hair:['#2d2021','#603525','#e5b061','#ac562a','#282633'],
+  Hair:['#2d2021','#603525','#e5b061','#ac562a','#282633','#f7f4f0'],
   Skin:['#f6caa7','#dfa072','#b46d45','#79432e','#4c2c22']
 }
 export function student(style){
-  const root=new T.Group(),body=new T.Group(),bike=new T.Group()
-  const {Hoodie:shirt,Hair:hair,Skin:skin}=style
-  root.add(body,bike)
+  const root=new T.Group(),body=new T.Group(),bike=new T.Group(),pod=new T.Group()
+  const {Hoodie:shirt,Hair:hair,Skin:skin,Body:build='Classic'}=style
+  const wide=build==='Broad'?.62:.5,scale=build==='Petite'?.9:1
+  root.add(body,bike,pod);body.scale.setScalar(scale)
   const jeans='#243449',dark='#20222e',white='#fff9e9'
-  box(body,shirt,0,1,0,.51,.63,.32)
+  box(body,shirt,0,1,0,wide,.63,.34)
   box(body,skin,0,1.56,0,.42,.42,.41)
   box(body,hair,0,1.78,0,.48,.17,.47)
   box(body,hair,0,1.59,.16,.48,.31,.19)
+  if(build==='Petite')box(body,hair,0,1.5,-.12,.5,.2,.24)
   box(body,hair,-.13,1.69,-.21,.19,.13,.08)
-  box(body,shirt,0,1.34,.09,.55,.13,.38)
+  box(body,shirt,0,1.34,.09,wide+.05,.13,.4)
   box(body,'#162839',0,1.02,.235,.41,.49,.21)
   box(body,'#304961',0,.94,.36,.34,.19,.09)
   box(body,'#d7985b',0,1.15,.348,.09,.09,.02).rotation.z=.785
@@ -27,13 +30,14 @@ export function student(style){
     box(body,jeans,s*.18,1.16,-.15,.066,.32,.06)
     const leg=new T.Group(),arm=new T.Group()
     body.add(leg,arm);legs.push(leg);arms.push(arm)
-    leg.position.set(s*.137,.73,0);arm.position.set(s*.326,1.24,0)
+    leg.position.set(s*.137,.73,0);arm.position.set(s*(wide*.65+.1),1.24,0)
     box(leg,jeans,0,-.31,0,.204,.63,.25)
     box(leg,white,0,-.65,-.03,.218,.16,.33)
     box(arm,shirt,0,-.22,0,.166,.54,.25)
     box(arm,skin,0,-.54,0,.135,.13,.16)
     part(bike,new T.TorusGeometry(.34,.045,6,28),dark,0,.38,s*.55).rotation.y=Math.PI/2
     tube(bike,'#c7202c',0,.56,s*.28,.044,.72).rotation.x=-s*.93
+    tube(pod,dark,0,.34,s*.62,.3,.1,16).rotation.x=Math.PI/2
   }
   const fork=new T.Group();arms[1].add(fork);fork.position.y=-.54
   box(fork,'#dbdedf',0,-.25,0,.04,.64,.05)
@@ -42,11 +46,29 @@ export function student(style){
   tube(bike,'#be202c',0,.7,0,.05,1.05).rotation.x=Math.PI/2
   tube(bike,dark,0,.73,-.55,.04,.78)
   box(bike,dark,0,1.11,-.55,.8,.05,.06)
+  // SARIT shuttle: York's white autonomous pod with wraparound glazing.
+  box(pod,'#f2f4f4',0,1.02,0,1.7,1.12,2.5)
+  box(pod,'#1c2733',0,1.32,0,1.72,.44,2.52)
+  box(pod,'#28343f',0,1.33,1.27,1.4,.4,.08)
+  box(pod,'#28343f',0,1.33,-1.27,1.4,.4,.08)
+  box(pod,'#f7f8f8',0,1.72,0,1.3,.18,2)
+  box(pod,'#e8b13c',0,.78,1.27,1.66,.12,.04)
+  box(pod,'#e8b13c',0,.78,-1.27,1.66,.12,.04)
+  for(const s of [-1,1]){
+    box(pod,'#fff6cd',s*.5,.74,1.28,.34,.14,.03)
+    box(pod,'#ff4838',s*.5,.74,-1.28,.34,.12,.03)
+    tube(pod,'#2b2f38',s*.6,2.05,0,.05,.26)
+    part(pod,new T.SphereGeometry(.09,8,8),'#46c2e8',s*.6,2.2,0)
+  }
+  box(pod,'#d63630',0,.52,0,1.78,.5,2.6)
+  pod.traverse(m=>{if(m.isMesh)m.castShadow=true})
   const shadow=part(root,new T.CircleGeometry(.41,20),'#312031',0,.045,0)
   shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.33;shadow.castShadow=false
-  root.pose=(phase,walking,riding,holding,jump)=>{
+  root.pose=(phase,walking,riding,holding,jump,driving)=>{
     shadow.position.y=.045-jump
-    bike.visible=riding;fork.visible=holding
+    shadow.scale.setScalar(driving?2.4:1)
+    bike.visible=riding&&!driving;pod.visible=!!driving;fork.visible=holding
+    body.visible=!driving
     body.position.y=riding?.18:walking?.04*Math.abs(Math.sin(phase)):0
     for(let i=0;i<2;i++){
       const swing=walking?Math.cos(phase+Math.PI*i):0
@@ -55,6 +77,6 @@ export function student(style){
       arms[i].rotation.z=holding&&i===1?.32:0
     }
   }
-  root.pose(0,false,false,false,0)
+  root.pose(0,false,false,false,0,false)
   return root
 }

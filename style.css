@@ -148,3 +148,28 @@ dialog h3{font-size:14px;letter-spacing:.1em;text-transform:uppercase;margin:20p
  #entry,#interact{bottom:6%;max-width:45vw}
  #entry:not([hidden])~#interact{bottom:calc(6% + 50px)}
 }
+
+/* Campus collectible games */
+.game{text-align:center}
+.game p{min-height:24px}
+#gbar{width:150px;height:150px;border-radius:50%;background:radial-gradient(#4a5560,#1d2732);color:#fff;border:8px solid #8896a3;margin:18px auto;display:grid;place-items:center;font-size:16px}
+#gbar i{width:110px;height:14px;background:#c9d2da;border-radius:7px}
+#gfield{position:relative;height:280px;border-radius:18px;background:linear-gradient(180deg,#263440,#131c26);overflow:hidden}
+#gdrop{position:absolute;right:12%;bottom:10%;width:120px;height:80px;border:3px dashed #6fc3e6;border-radius:12px;background:#1d4a5e66;cursor:pointer}
+#gdrop:after{content:"DROP ZONE";position:absolute;inset:auto 0 6px;text-align:center;color:#9fdcf0;font-size:11px}
+#garm{position:absolute;left:8%;top:12%;width:150px;height:14px;background:#c9d2da;border-radius:7px;transform-origin:10px 7px;animation:arm 3s ease-in-out infinite alternate}
+#garm:after{content:"";position:absolute;right:-8px;top:-10px;width:34px;height:34px;border:6px solid #8896a3;border-radius:50%;border-left-color:transparent;border-bottom-color:transparent}
+@keyframes arm{to{transform:rotate(38deg)}}
+#gpuck{position:absolute;width:34px;height:34px;border-radius:50%;background:#ffb02e;box-shadow:0 0 18px #ffb02e;cursor:pointer;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.25)}}
+#gfield.holding #garm{animation-play-state:paused;transform:rotate(38deg)}
+#gstacks{position:relative;height:250px;background:linear-gradient(#3a4a3a,#25301f);border-radius:14px}
+.gbook{position:absolute;width:7%;height:22%;margin:0;border-radius:3px;background:linear-gradient(90deg,#7a4a2c,#9a6238);border:1px solid #0006}
+.gbook.glow{background:linear-gradient(90deg,#ffb02e,#ffe08a);box-shadow:0 0 16px #ffb02e}
+#gpad{display:grid;grid-template-columns:repeat(3,88px);gap:8px;justify-content:center;margin:12px 0}
+#gpad button{margin:0;border-radius:10px}
+.code{font:600 26px monospace;letter-spacing:.5em;min-height:34px;color:#132b3d}
+#gmovie{height:150px;background:radial-gradient(circle at 50% 80%,#6db7c7,#17364d);border-radius:14px;overflow:hidden}
+#gmovie div{width:30px;height:90px;margin:0 auto;background:linear-gradient(#e9f7ff,#7fc8dd);animation:jet .5s ease-in-out infinite alternate}
+@keyframes jet{to{height:70px}}
+#gdrum{width:130px;height:130px;border-radius:50%;background:radial-gradient(#d98d4a,#8a4d20);color:#fff;font-size:15px;border:8px solid #5c3114}
