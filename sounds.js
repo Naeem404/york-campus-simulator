@@ -55,6 +55,11 @@ export const sfx={
   keyboard:()=>tone(1600,0,.04,'square',.05),
   bump:(v=1)=>{noise(0,.11,300,Math.min(.22,.05+v*.16));tone(85,0,.17,'sine',Math.min(.32,.1+v*.2),-45)},
   hey:()=>{tone(392,0,.09,'triangle',.12);tone(523,.09,.14,'triangle',.12)},
+  alarm:()=>{tone(880,0,.12,'sawtooth',.12);tone(660,.14,.12,'sawtooth',.12);tone(880,.28,.16,'sawtooth',.12)},
+  bossHit:()=>{noise(0,.12,420,.18);tone(140,0,.22,'sawtooth',.16,-70)},
+  sleep:()=>{tone(340,0,.35,'sine',.1,-120);tone(220,.32,.45,'sine',.09,-80)},
+  gavel:()=>{noise(0,.07,900,.2);tone(130,0,.12,'triangle',.22,-60)},
+  siren:()=>{tone(540,0,.22,'triangle',.1,260);tone(800,.22,.22,'triangle',.1,-260)},
 }
 export function setJet(v){
   if(!jet)return

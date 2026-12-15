@@ -47,6 +47,11 @@ export function student(style){
   box(fork,'#dbdedf',0,-.25,0,.04,.64,.05)
   box(fork,'#dbdedf',0,-.56,0,.28,.1,.05)
   for(let i=0;i<4;i++)box(fork,'#eeeeee',i*.08-.12,-.72,0,.035,.29,.05)
+  const hammer=new T.Group();arms[1].add(hammer);hammer.position.y=-.54
+  box(hammer,'#9a6338',0,-.48,0,.065,1.08,.065)
+  box(hammer,'#3e464f',0,-1.04,0,.44,.22,.2)
+  box(hammer,'#e0a832',0,-1.04,0,.46,.05,.22)
+  hammer.visible=false
   const pack=new T.Group();body.add(pack);pack.position.set(0,1.3,.47)
   const flames=[]
   for(const s of [-1,1]){
@@ -88,7 +93,7 @@ export function student(style){
   pod.traverse(m=>{if(m.isMesh)m.castShadow=true})
   const shadow=part(root,new T.CircleGeometry(.41,20),'#312031',0,.045,0)
   shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.33;shadow.castShadow=false
-  root.pose=(phase,walk,riding,holding,jump,driving,jet)=>{
+  root.pose=(phase,walk,riding,holding,jump,driving,jet,wielding=false)=>{
     const suited=jet!==undefined
     shadow.position.y=.045-jump
     shadow.scale.setScalar(driving?2.4:1)
@@ -98,17 +103,18 @@ export function student(style){
     body.position.y=driving?-.19:riding?.18:.04*walk*Math.abs(Math.sin(phase))
     body.scale.y=driving?.91:scale
     body.rotation.x=suited&&jump>.4?.14+(jet||0)*.18:0
-    fork.visible=holding&&!driving
+    fork.visible=holding&&!wielding&&!driving
+    hammer.visible=!!wielding&&!driving
     flames.forEach((f,i)=>{f.visible=suited&&jet>.04;f.scale.y=.25+(jet||0)*(1.15+.4*Math.sin(phase*11+i*2.4))})
     for(let i=0;i<2;i++){
       const swing=Math.cos(phase+Math.PI*i)*walk
       legs[i].rotation.x=driving?1.39:riding?.52+swing*.34:swing*.65
-      arms[i].rotation.x=driving?1.44:holding&&i===1?2.85:riding?1.05:-swing*.56
-      arms[i].rotation.z=!driving&&holding&&i===1?.32:0
+      arms[i].rotation.x=driving?1.44:(holding||wielding)&&i===1?(wielding?2.25:2.85):riding?1.05:-swing*.56
+      arms[i].rotation.z=!driving&&(holding||wielding)&&i===1?.32:0
       if(suited&&jump>.4&&!driving){legs[i].rotation.x=.3-i*.38;arms[i].rotation.x=-.3-(jet||0)*.7}
     }
   }
-  root.userData={body,arms,legs,fork,pack}
+  root.userData={body,arms,legs,fork,hammer,pack}
   root.pose(0,false,false,false,0,false)
   return root
 }
