@@ -1,10 +1,14 @@
 import * as T from 'three'
+import {inject} from '@vercel/analytics'
 import {paint} from './poster.js'
 import {sites,atlas,elevation,blocked,makeWorld,colleges,venues,entrances,library,ross,central,chapel,venueNamed,streetAt,buildingAt,box,tube,part} from './world.js'
 import {buildFloor,rise,transit,vertical,levelName} from './inside.js'
 import {colors,student} from './player.js'
 import {initAudio,setAudio,audioReady,sfx,setEngine,setJet} from './sounds.js'
 import {games,benchPress,robotArm,findBook,filmNight,lassondeChant,booksFound} from './games.js'
+
+// Initialize Vercel Web Analytics
+inject()
 
 const $=id=>document.getElementById(id)
 const paths={
